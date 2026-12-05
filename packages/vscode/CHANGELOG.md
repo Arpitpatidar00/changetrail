@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Clicking a chat in Sessions now shows its changes (opens the Review card, with a note when the chat changed no files). Clicking the newest chat keeps following new chats instead of pinning it.
+- Fixed a log warning on every change ("Provider for scheme 'chatdiff-blob' is firing event for schema 'chatdiff-base'").
+- The ChatDiff log shows the running version at activation.
+
 ## 0.2.0
 
 - **Inline review, like agent change reviews.** Files open as a one-column diff: removed lines in red, added lines in green, and a compact `✓ Accept | ✕ Reject` above each change. This is now the default (`chatdiff.reviewMode: inlineDiff`); the first time, ChatDiff asks before turning on the two VS Code diff settings it needs, and "Use highlights" keeps the previous mode.

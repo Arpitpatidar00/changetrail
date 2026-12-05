@@ -77,7 +77,7 @@ export class SessionsView implements vscode.TreeDataProvider<SessionNode>, vscod
     item.command = {
       command: 'chatdiff.selectChat',
       title: 'Show this chat',
-      arguments: [n.meta.sessionId],
+      arguments: [n.meta.sessionId, true],
     };
     return item;
   }

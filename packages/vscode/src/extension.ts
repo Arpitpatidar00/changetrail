@@ -54,7 +54,11 @@ export function activate(ctx: vscode.ExtensionContext): ChatDiffApi {
     changes,
     scm,
     reviewCard,
-    vscode.workspace.registerTextDocumentContentProvider(BLOB_SCHEME, content),
+    // Blobs never change, so their registration gets no onDidChange (an event
+    // for chatdiff-base URIs on it would only be logged and ignored).
+    vscode.workspace.registerTextDocumentContentProvider(BLOB_SCHEME, {
+      provideTextDocumentContent: (uri) => content.provideTextDocumentContent(uri),
+    }),
     vscode.workspace.registerTextDocumentContentProvider(BASE_SCHEME, content),
     new DecorationController(model),
     vscode.languages.registerCodeLensProvider({ scheme: 'file' }, new ChatCodeLensProvider(model)),
@@ -80,7 +84,7 @@ export function activate(ctx: vscode.ExtensionContext): ChatDiffApi {
     }
   }, 0);
   log.info(
-    `ChatDiff activated in ${(performance.now() - t0).toFixed(0)} ms (${workspaces.all().length} root(s))`,
+    `ChatDiff ${String(ctx.extension.packageJSON.version)} activated in ${(performance.now() - t0).toFixed(0)} ms (${workspaces.all().length} root(s))`,
   );
   return { model, workspaces, review, changes, reviewCard };
 }

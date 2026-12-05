@@ -12,7 +12,7 @@
       "name": "chatdiff",
       "source": "./plugin",
       "description": "Records what each Claude Code chat changes (Edit, Write, NotebookEdit, Bash) into a private local store.",
-      "version": "0.2.0"
+      "version": "0.2.1"
     }
   ]
 }

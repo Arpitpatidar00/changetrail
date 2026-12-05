@@ -56,6 +56,14 @@ test('moves an old recorder.js install to a recorder.cjs that loads', async () =
   assert.equal(r.stdout.trim(), 'ok', `recorder loads under "type": "module": ${r.stderr}`);
 });
 
+test('clicking the newest chat follows it and shows its review card', async () => {
+  const id = api.model.active.meta.sessionId;
+  await vscode.commands.executeCommand('chatdiff.selectChat', id, true);
+  assert.equal(api.model.pinnedId, undefined, 'newest chat is followed, not pinned');
+  assert.equal(api.model.active.meta.sessionId, id);
+  assert.equal(api.reviewCard.snapshot().files, 4);
+});
+
 test('lists exactly the chat files with correct status and totals', async () => {
   const byPath = Object.fromEntries(api.model.fileStates().map((f) => [f.entry.path, f]));
   assert.deepEqual(Object.keys(byPath).sort(), ['a.txt', 'gone.txt', 'new.txt', 'w.txt']);

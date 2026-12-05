@@ -30,7 +30,7 @@ node packages/cli/dist/chatdiff.cjs log
 
 # 3. Review in VS Code
 pnpm package:vsix
-code --install-extension dist/chatdiff-0.2.0.vsix
+code --install-extension dist/chatdiff-0.2.1.vsix
 ```
 
 ## Layout

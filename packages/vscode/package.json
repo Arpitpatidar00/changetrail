@@ -2,7 +2,7 @@
   "name": "chatdiff",
   "displayName": "ChatDiff: Review Claude Code changes per chat",
   "description": "See exactly what each Claude Code chat changed, grouped by prompt, and accept or reject it inline.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "chatdiff",
   "license": "MIT",
   "icon": "media/icon.png",

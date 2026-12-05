@@ -10,6 +10,7 @@ import { baseUri, blobUri } from './editor/contentProvider';
 import { hunkLineRange } from './editor/decorations';
 import { askClaude, commitChat, exportSummary, hunkAt, stageChat } from './scm/handoff';
 import { WalkthroughPanel } from './walkthrough/walkthroughPanel';
+import { ReviewView } from './views/reviewView';
 import { installRecorder } from './setup/install';
 import { runDoctor } from './setup/doctor';
 import { settings, updateSetting, type GroupBy } from './util/settings';
@@ -221,7 +222,21 @@ export function registerCommands(s: Services): void {
     );
 
   // ----------------------------------------------------------------- chats
-  reg('selectChat', async (sessionId?: string) => {
+  /** Brings the chat's changes into view: the Review card, or a note when there are none. */
+  const revealChat = async (): Promise<void> => {
+    await model.refresh();
+    await vscode.commands.executeCommand(`${ReviewView.id}.focus`);
+    const t = model.totals();
+    void vscode.window.setStatusBarMessage(
+      t.files === 0
+        ? '$(info) ChatDiff: this chat has not changed any files'
+        : `$(diff) ChatDiff: ${t.files} file${t.files === 1 ? '' : 's'}, ${t.toReview} to review`,
+      3000,
+    );
+  };
+
+  /** `reveal` comes from clicking a chat in the Sessions view. */
+  reg('selectChat', async (sessionId?: string, reveal?: boolean) => {
     let id = typeof sessionId === 'string' ? sessionId : undefined;
     if (!id) {
       const items = s.workspaces.sessions().map(({ meta }) => ({
@@ -245,7 +260,10 @@ export function registerCommands(s: Services): void {
       if (!pick) return;
       id = pick.id || undefined;
     }
-    model.select(id);
+    // The newest chat means "follow": later chats still replace it.
+    const newest = s.workspaces.sessions()[0]?.meta.sessionId;
+    model.select(id === newest ? undefined : id);
+    if (reveal === true) await revealChat();
   });
   reg('followActiveChat', () => model.select(undefined));
   reg('pinChat', (node?: { meta: { sessionId: string } }) =>
