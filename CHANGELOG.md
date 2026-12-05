@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- **Inline review, like agent change reviews.** Files open as a one-column diff: removed lines in red, added lines in green, and a compact `✓ Accept | ✕ Reject` above each change. This is now the default (`chatdiff.reviewMode: inlineDiff`); the first time, ChatDiff asks before turning on the two VS Code diff settings it needs, and "Use highlights" keeps the previous mode.
+- **Review card.** A new Review view at the top of the ChatDiff sidebar: `N files changed +A −R`, each file with its line counts (Accept / Reject per file on hover), and Reject all / Accept all.
+- File-level actions (Accept file, Reject file, previous/next change) moved to the editor title bar. Original and Ask Claude are in the hover.
+- Next/previous change and auto-advance stay in the inline diff.
+
 ## 0.1.1
 
 - Fix: chats were not recorded when a `package.json` with `"type": "module"` sat above the recorder (for example in your home folder). Node loaded the CommonJS recorder as an ES module and every hook crashed before it could log. The recorder now ships as `recorder.cjs`, and the extension moves an existing **Install recorder** setup to it on startup (settings.json is backed up first).

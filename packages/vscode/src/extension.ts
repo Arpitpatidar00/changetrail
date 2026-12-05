@@ -10,6 +10,7 @@ import { SessionsView } from './views/sessionsView';
 import { TimelineView } from './views/timelineView';
 import { TasksView } from './views/tasksView';
 import { ChatFileDecorations, StatusBar } from './views/statusAndBadges';
+import { ReviewView } from './views/reviewView';
 import { ChatScm } from './scm/chatScm';
 import { registerCommands } from './commands';
 import { recorderConfig, settings } from './util/settings';
@@ -22,6 +23,7 @@ export interface ChatDiffApi {
   workspaces: Workspaces;
   review: ReviewService;
   changes: ChangesView;
+  reviewCard: ReviewView;
 }
 
 export function activate(ctx: vscode.ExtensionContext): ChatDiffApi {
@@ -32,6 +34,7 @@ export function activate(ctx: vscode.ExtensionContext): ChatDiffApi {
   const content = new ChatContentProvider(model, workspaces);
   const changes = new ChangesView(model, ctx.workspaceState);
   const scm = new ChatScm(model);
+  const reviewCard = new ReviewView(ctx, model);
 
   /** Mirrors recorder-relevant settings into each existing store's config.json. */
   const syncConfig = () => {
@@ -50,6 +53,7 @@ export function activate(ctx: vscode.ExtensionContext): ChatDiffApi {
     content,
     changes,
     scm,
+    reviewCard,
     vscode.workspace.registerTextDocumentContentProvider(BLOB_SCHEME, content),
     vscode.workspace.registerTextDocumentContentProvider(BASE_SCHEME, content),
     new DecorationController(model),
@@ -78,7 +82,7 @@ export function activate(ctx: vscode.ExtensionContext): ChatDiffApi {
   log.info(
     `ChatDiff activated in ${(performance.now() - t0).toFixed(0)} ms (${workspaces.all().length} root(s))`,
   );
-  return { model, workspaces, review, changes };
+  return { model, workspaces, review, changes, reviewCard };
 }
 
 export function deactivate(): void {

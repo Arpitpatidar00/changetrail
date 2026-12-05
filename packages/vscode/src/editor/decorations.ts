@@ -176,7 +176,12 @@ export function hoverMarkdown(
 ): vscode.MarkdownString {
   const md = new vscode.MarkdownString(undefined, true);
   md.isTrusted = {
-    enabledCommands: ['chatdiff.acceptChange', 'chatdiff.rejectChange', 'chatdiff.askClaude'],
+    enabledCommands: [
+      'chatdiff.acceptChange',
+      'chatdiff.rejectChange',
+      'chatdiff.showOriginal',
+      'chatdiff.askClaude',
+    ],
   };
   md.supportHtml = false;
   const chips = chipText(ph.origins, true);
@@ -195,7 +200,7 @@ export function hoverMarkdown(
   }
   const args = encodeURIComponent(JSON.stringify([doc.uri.toString(), ph.id, doc.version]));
   md.appendMarkdown(
-    `\n[$(check) Accept](command:chatdiff.acceptChange?${args}) · [$(discard) Reject](command:chatdiff.rejectChange?${args}) · [$(comment-discussion) Ask Claude](command:chatdiff.askClaude?${args})`,
+    `\n[$(check) Accept](command:chatdiff.acceptChange?${args}) · [$(close) Reject](command:chatdiff.rejectChange?${args}) · [↺ Original](command:chatdiff.showOriginal?${args}) · [$(comment-discussion) Ask Claude](command:chatdiff.askClaude?${args})`,
   );
   return md;
 }

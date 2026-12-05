@@ -70,7 +70,7 @@ test('lists exactly the chat files with correct status and totals', async () => 
   assert.equal(api.changes.visibleFiles().length, 4);
 });
 
-test('shows CodeLens above every change plus a file lens', async () => {
+test('shows ✓ Accept | ✕ Reject above every change, nothing else', async () => {
   const doc = await vscode.workspace.openTextDocument(abs('a.txt'));
   await vscode.window.showTextDocument(doc);
   const lenses = await waitFor(async () => {
@@ -78,10 +78,45 @@ test('shows CodeLens above every change plus a file lens', async () => {
     return l && l.length ? l : undefined;
   }, 'lenses');
   const titles = lenses.map((l) => l.command && l.command.title);
-  assert.equal(titles.filter((t) => t === '$(check) Accept').length, 2);
-  assert.equal(titles.filter((t) => t === '$(discard) Reject').length, 2);
-  assert.ok(titles.some((t) => t === 'Accept file'));
-  assert.ok(titles.some((t) => /2 changes from "Improve a\.txt/.test(t)));
+  assert.deepEqual(titles, [
+    '$(check) Accept',
+    '$(close) Reject',
+    '$(check) Accept',
+    '$(close) Reject',
+  ]);
+});
+
+test('review card lists the chat files with their line counts', async () => {
+  const s = api.reviewCard.snapshot();
+  assert.equal(s.files, 4);
+  assert.equal(s.toReview, 4);
+  assert.equal(s.title, 'Improve a.txt and tidy up');
+  const a = s.rows.find((r) => r.name === 'a.txt');
+  assert.deepEqual(
+    { added: a.added, removed: a.removed, pending: a.pending, dir: a.dir },
+    {
+      added: 3,
+      removed: 2,
+      pending: true,
+      dir: '',
+    },
+  );
+  assert.deepEqual(s.rows.map((r) => r.name).sort(), ['a.txt', 'gone.txt', 'new.txt', 'w.txt']);
+});
+
+test('opening a file shows the inline diff with the cursor on its first change', async () => {
+  await vscode.commands.executeCommand('chatdiff.openFile', file('a.txt').uri.toString());
+  const tab = await waitFor(() => {
+    const t = vscode.window.tabGroups.activeTabGroup.activeTab;
+    return t && t.input instanceof vscode.TabInputTextDiff ? t : undefined;
+  }, 'diff tab');
+  assert.equal(tab.label, 'a.txt (chat changes)');
+  assert.equal(tab.input.original.scheme, 'chatdiff-base');
+  assert.equal(tab.input.modified.fsPath, abs('a.txt'));
+  const ed = vscode.window.activeTextEditor;
+  assert.equal(ed.document.uri.fsPath, abs('a.txt'));
+  assert.equal(ed.selection.active.line, file('a.txt').pending[0].hunk.newStart);
+  await vscode.commands.executeCommand('workbench.action.closeAllEditors');
 });
 
 test('accept change moves the review base, not the file', async () => {

@@ -15,21 +15,27 @@ const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'chatdiff-it-root-')))
 const home = mkdtempSync(path.join(tmpdir(), 'chatdiff-it-home-'));
 const userData = mkdtempSync(path.join(tmpdir(), 'chatdiff-it-user-'));
 const env = { ...process.env, CHATDIFF_HOME: home, CLAUDE_PROJECT_DIR: root };
-if (process.env.CHATDIFF_SUITE?.includes('demo')) {
-  spawnSync('mkdir', ['-p', path.join(userData, 'User')]);
-  writeFileSync(
-    path.join(userData, 'User', 'settings.json'),
-    JSON.stringify({
-      'window.newWindowDimensions': 'maximized',
-      'workbench.startupEditor': 'none',
-      'workbench.secondarySideBar.defaultVisibility': 'hidden',
-      'chat.disableAIFeatures': true,
-      'workbench.tips.enabled': false,
-      'editor.minimap.enabled': false,
-      ...(process.env.DEMO_THEME ? { 'workbench.colorTheme': process.env.DEMO_THEME } : {}),
-    }),
-  );
-}
+const demo = process.env.CHATDIFF_SUITE?.includes('demo');
+spawnSync('mkdir', ['-p', path.join(userData, 'User')]);
+writeFileSync(
+  path.join(userData, 'User', 'settings.json'),
+  JSON.stringify({
+    // As after accepting the one-time "Review chat changes inline?" prompt.
+    'diffEditor.renderSideBySide': false,
+    'diffEditor.codeLens': true,
+    'workbench.startupEditor': 'none',
+    'workbench.tips.enabled': false,
+    ...(demo
+      ? {
+          'window.newWindowDimensions': 'maximized',
+          'workbench.secondarySideBar.defaultVisibility': 'hidden',
+          'chat.disableAIFeatures': true,
+          'editor.minimap.enabled': false,
+          ...(process.env.DEMO_THEME ? { 'workbench.colorTheme': process.env.DEMO_THEME } : {}),
+        }
+      : {}),
+  }),
+);
 for (const k of Object.keys(env)) if (k.startsWith('GIT_')) delete env[k];
 
 const sh = (cmd, args) => {

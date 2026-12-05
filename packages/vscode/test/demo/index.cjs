@@ -8,9 +8,7 @@ async function run() {
   for (let i = 0; i < 100 && !(api.model.active && api.model.fileStates().length); i++)
     await sleep(100);
   await vscode.commands.executeCommand('workbench.view.extension.chatdiff');
-  await vscode.commands.executeCommand('chatdiff.timeline.focus');
-  await vscode.commands.executeCommand('chatdiff.tasks.focus');
-  await vscode.commands.executeCommand('chatdiff.changes.focus');
+  await vscode.commands.executeCommand('chatdiff.review.focus');
   await vscode.commands.executeCommand(
     'chatdiff.openFile',
     vscode.Uri.file(

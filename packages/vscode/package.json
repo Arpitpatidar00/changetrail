@@ -2,7 +2,7 @@
   "name": "chatdiff",
   "displayName": "ChatDiff: Review Claude Code changes per chat",
   "description": "See exactly what each Claude Code chat changed, grouped by prompt, and accept or reject it inline.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "chatdiff",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -48,6 +48,12 @@
     "views": {
       "chatdiff": [
         {
+          "type": "webview",
+          "id": "chatdiff.review",
+          "name": "Review",
+          "icon": "media/chatdiff.svg"
+        },
+        {
           "id": "chatdiff.sessions",
           "name": "Sessions",
           "icon": "media/chatdiff.svg"
@@ -55,7 +61,8 @@
         {
           "id": "chatdiff.changes",
           "name": "Changes",
-          "icon": "media/chatdiff.svg"
+          "icon": "media/chatdiff.svg",
+          "visibility": "collapsed"
         },
         {
           "id": "chatdiff.timeline",
@@ -140,7 +147,7 @@
         "command": "chatdiff.rejectChange",
         "title": "Reject change",
         "category": "ChatDiff",
-        "icon": "$(discard)"
+        "icon": "$(close)"
       },
       {
         "command": "chatdiff.showOriginal",
@@ -157,7 +164,7 @@
         "command": "chatdiff.rejectFile",
         "title": "Reject file",
         "category": "ChatDiff",
-        "icon": "$(discard)"
+        "icon": "$(close)"
       },
       {
         "command": "chatdiff.acceptAll",
@@ -202,7 +209,7 @@
       },
       {
         "command": "chatdiff.groupBy",
-        "title": "Group changes by\u2026",
+        "title": "Group changes by…",
         "category": "ChatDiff",
         "icon": "$(list-tree)"
       },
@@ -401,6 +408,26 @@
       ],
       "editor/title": [
         {
+          "command": "chatdiff.previousChange",
+          "when": "chatdiff.editorHasChanges && !isInDiffEditor",
+          "group": "navigation@1"
+        },
+        {
+          "command": "chatdiff.nextChange",
+          "when": "chatdiff.editorHasChanges && !isInDiffEditor",
+          "group": "navigation@2"
+        },
+        {
+          "command": "chatdiff.acceptFile",
+          "when": "chatdiff.editorHasChanges",
+          "group": "navigation@3"
+        },
+        {
+          "command": "chatdiff.rejectFile",
+          "when": "chatdiff.editorHasChanges",
+          "group": "navigation@4"
+        },
+        {
           "command": "chatdiff.toggleReviewMode",
           "when": "chatdiff.editorHasChanges",
           "group": "navigation@90"
@@ -485,10 +512,10 @@
             "inlineDiff"
           ],
           "enumDescriptions": [
-            "Open files normally with highlighted changes and Accept/Reject above each one.",
-            "Open files in a one-column diff against what you have not reviewed yet."
+            "Open files normally: changed lines highlighted, removed lines in the hover, ✓ Accept | ✕ Reject above each change.",
+            "Open files as an inline diff: removed lines in red and added lines in green in one column, ✓ Accept | ✕ Reject above each change."
           ],
-          "default": "highlights",
+          "default": "inlineDiff",
           "description": "How files open from ChatDiff."
         },
         "chatdiff.autoFollowActiveChat": {
@@ -509,7 +536,7 @@
         "chatdiff.hideFormatting": {
           "type": "boolean",
           "default": true,
-          "description": "Collapse files only changed by formatters (prettier, cargo fmt, \u2026) and generated files into their own groups."
+          "description": "Collapse files only changed by formatters (prettier, cargo fmt, …) and generated files into their own groups."
         },
         "chatdiff.treatMyEditsAsReviewed": {
           "type": "boolean",

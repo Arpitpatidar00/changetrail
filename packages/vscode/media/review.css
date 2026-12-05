@@ -1,0 +1,288 @@
+/* ChatDiff review card. Only VS Code theme variables, so it follows any
+   theme (light, dark, high contrast) the same way the built-in views do. */
+:root {
+  --added: var(--vscode-gitDecoration-addedResourceForeground, #73c991);
+  --removed: var(--vscode-gitDecoration-deletedResourceForeground, #f14c4c);
+  --pending: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d);
+  --border: var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.35)));
+  --radius: 10px;
+}
+
+body {
+  margin: 0;
+  padding: 8px 10px 12px;
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  line-height: 1.4;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.muted {
+  color: var(--vscode-descriptionForeground);
+}
+
+.empty {
+  padding: 12px 4px;
+}
+
+/* ---------------------------------------------------------------- card */
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--vscode-editorWidget-background, transparent);
+  overflow: hidden;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.summary .what {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stat {
+  font-family: var(--vscode-editor-font-family);
+  font-variant-numeric: tabular-nums;
+}
+
+.add {
+  color: var(--added);
+}
+
+.del {
+  color: var(--removed);
+}
+
+.chat {
+  padding: 0 12px 8px;
+  font-size: 0.92em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------- buttons */
+.btn {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}
+
+.btn.primary {
+  border-color: transparent;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.btn.primary:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.btn.text {
+  border-color: transparent;
+  color: var(--vscode-descriptionForeground);
+}
+
+.btn.text:hover {
+  color: var(--vscode-foreground);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+/* ---------------------------------------------------------------- rows */
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px;
+  cursor: pointer;
+}
+
+.row:hover,
+.row:focus-visible {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--pending);
+  box-sizing: border-box;
+  position: relative;
+}
+
+.dot::after {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  border-radius: 50%;
+  background: var(--pending);
+}
+
+.row.done .dot {
+  border-color: var(--vscode-descriptionForeground);
+}
+
+.row.done .dot::after {
+  background: transparent;
+}
+
+.row .stat {
+  flex: none;
+  min-width: 2.6em;
+}
+
+.row .name {
+  flex: none;
+  max-width: 55%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row.done .name {
+  color: var(--vscode-descriptionForeground);
+}
+
+.row.deleted .name {
+  text-decoration: line-through;
+}
+
+/* The folder is truncated at its start, so the nearest folders stay visible. */
+.row .dir {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  direction: rtl;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
+}
+
+.row .dir bdi {
+  direction: ltr;
+}
+
+.row .actions {
+  display: none;
+  flex: none;
+  gap: 2px;
+}
+
+.row:hover .actions,
+.row:focus-within .actions {
+  display: flex;
+}
+
+.row:hover .dir,
+.row:focus-within .dir {
+  display: none;
+}
+
+.icon {
+  border: 0;
+  background: transparent;
+  border-radius: 4px;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  line-height: 20px;
+  text-align: center;
+}
+
+.icon:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}
+
+/* ---------------------------------------------------------------- footer */
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 8px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.footer .count {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-weight: 600;
+}
+
+.footer .count > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.footer .btn {
+  flex: none;
+}
+
+.chevron {
+  display: inline-block;
+  transition: transform 0.12s ease;
+  color: var(--vscode-descriptionForeground);
+}
+
+.collapsed .chevron {
+  transform: rotate(180deg);
+}
+
+.collapsed .rows {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

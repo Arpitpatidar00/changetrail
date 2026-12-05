@@ -22,7 +22,7 @@ export interface Settings {
 export function settings(): Settings {
   const c = vscode.workspace.getConfiguration('chatdiff');
   return {
-    reviewMode: c.get<ReviewMode>('reviewMode', 'highlights'),
+    reviewMode: c.get<ReviewMode>('reviewMode', 'inlineDiff'),
     autoFollowActiveChat: c.get('autoFollowActiveChat', true),
     groupBy: c.get<GroupBy>('groupBy', 'turn'),
     hideFormatting: c.get('hideFormatting', true),

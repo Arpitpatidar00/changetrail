@@ -109,7 +109,7 @@ export function registerCommands(s: Services): void {
       const ph = dir === 1 ? next.pending[0]! : next.pending[next.pending.length - 1]!;
       target = { file: next, ph };
     }
-    await revealHunk(target.file, target.ph);
+    await showHunk(target.file, target.ph);
   };
 
   const afterAction = async (file: FileState): Promise<void> => {
@@ -119,20 +119,32 @@ export function registerCommands(s: Services): void {
     else if (model.totals().toReview > 0) await navigate(1);
   };
 
-  /** One-column diff + diff CodeLens are global settings: ask once, remember old values. */
-  const ensureInlineDiffSettings = async (): Promise<void> => {
+  /**
+   * One-column diff + diff CodeLens are global settings: ask once, remember
+   * the old values. Returns whether diffs now render inline.
+   */
+  const ensureInlineDiffSettings = async (): Promise<boolean> => {
     const cfg = vscode.workspace.getConfiguration('diffEditor');
-    if (cfg.get('renderSideBySide') === false && cfg.get('codeLens') === true) return;
+    if (cfg.get('renderSideBySide') === false && cfg.get('codeLens') === true) return true;
     const consent = ctx.globalState.get<string>(INLINE_CONSENT);
-    if (consent === 'never') return;
+    if (consent === 'never') return false;
     if (!consent) {
       const pick = await vscode.window.showInformationMessage(
-        'Show ChatDiff diffs in one column with Accept/Reject above each change? This sets two global VS Code settings (diffEditor.renderSideBySide, diffEditor.codeLens). Switching back to highlights mode restores them.',
-        'Use one column',
-        'Keep side by side',
+        'Review chat changes inline? Removed lines show in red and added lines in green, with ✓ Accept | ✕ Reject above each change.',
+        {
+          modal: true,
+          detail:
+            'This turns on two VS Code settings for all diffs: one-column diffs (diffEditor.renderSideBySide) and diff CodeLens (diffEditor.codeLens). Switching ChatDiff to highlights mode puts them back.',
+        },
+        'Show inline',
+        'Use highlights',
       );
-      await ctx.globalState.update(INLINE_CONSENT, pick === 'Use one column' ? 'yes' : 'never');
-      if (pick !== 'Use one column') return;
+      if (!pick) return false;
+      await ctx.globalState.update(INLINE_CONSENT, pick === 'Show inline' ? 'yes' : 'never');
+      if (pick !== 'Show inline') {
+        await updateSetting('reviewMode', 'highlights');
+        return false;
+      }
     }
     await ctx.globalState.update(SAVED_DIFF_SETTINGS, {
       renderSideBySide: cfg.inspect('renderSideBySide')?.globalValue,
@@ -140,6 +152,7 @@ export function registerCommands(s: Services): void {
     });
     await cfg.update('renderSideBySide', false, vscode.ConfigurationTarget.Global);
     await cfg.update('codeLens', true, vscode.ConfigurationTarget.Global);
+    return true;
   };
 
   const restoreDiffSettings = async (): Promise<void> => {
@@ -153,30 +166,46 @@ export function registerCommands(s: Services): void {
     await ctx.globalState.update(SAVED_DIFF_SETTINGS, undefined);
   };
 
-  const openDiff = async (f: FileState): Promise<void> => {
-    await ensureInlineDiffSettings();
+  /** The chat's diff for a file; with `ph`, the cursor lands on that change. */
+  const openDiff = async (f: FileState, ph?: PendingHunk): Promise<void> => {
     const name = path.basename(f.entry.path);
+    let selection: vscode.Range | undefined;
+    if (ph && f.liveText !== null) {
+      const r = hunkLineRange(await vscode.workspace.openTextDocument(f.uri), ph);
+      selection = new vscode.Range(r.start, r.start);
+    }
     const right =
       f.liveText === null ? blobUri(f.uri.fsPath, model.active!.root.root, null, 'deleted') : f.uri;
     await vscode.commands.executeCommand(
       'vscode.diff',
       baseUri(f.uri.fsPath),
       right,
-      `${name} · ChatDiff (to review)`,
-      { preview: true },
+      `${name} (chat changes)`,
+      { preview: true, selection },
     );
   };
 
   const openFile = async (f: FileState): Promise<void> => {
-    if (settings().reviewMode === 'inlineDiff' || f.large || f.liveText === null || f.content) {
-      if (f.content && f.liveText !== null)
-        await vscode.window.showTextDocument(f.uri, { preview: true });
-      else await openDiff(f);
+    if (f.content && f.liveText !== null) {
+      await vscode.window.showTextDocument(f.uri, { preview: true });
+      return;
+    }
+    const inline = settings().reviewMode === 'inlineDiff' && (await ensureInlineDiffSettings());
+    if (inline || f.large || f.liveText === null) {
+      await openDiff(f, f.pending[0]);
       return;
     }
     const first = f.pending[0];
     if (first) await revealHunk(f, first);
     else await vscode.window.showTextDocument(f.uri, { preview: true });
+  };
+
+  /** Shows one change where the user reviews: the inline diff, or the file itself. */
+  const showHunk = async (f: FileState, ph: PendingHunk): Promise<void> => {
+    const inline =
+      !f.content && settings().reviewMode === 'inlineDiff' && (await ensureInlineDiffSettings());
+    if (inline || f.large || f.liveText === null) await openDiff(f, ph);
+    else await revealHunk(f, ph);
   };
 
   const reg = (id: string, fn: (...args: never[]) => unknown) =>
@@ -329,6 +358,7 @@ export function registerCommands(s: Services): void {
     const next = settings().reviewMode === 'highlights' ? 'inlineDiff' : 'highlights';
     await updateSetting('reviewMode', next);
     if (next === 'highlights') await restoreDiffSettings();
+    else await ctx.globalState.update(INLINE_CONSENT, undefined);
     const ed = vscode.window.activeTextEditor;
     const f = ed && model.fileForUri(ed.document.uri);
     if (f) await openFile(f);

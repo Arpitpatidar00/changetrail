@@ -27,10 +27,12 @@ The recorder always exits successfully and prints nothing, so it can never block
 
 ## Review modes
 
-| Mode                     | What opening a file does                                                                                                                                                                                                    |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Highlights** (default) | Opens the file normally. Added and changed lines get a green background, removed lines get a red marker (hover to see them), and Accept/Reject appear above each change.                                                    |
-| **Inline diff**          | Opens a one-column diff against what you have not reviewed yet. Accepted changes disappear live. ChatDiff asks once before changing the two global diff-editor settings this needs, and restores them when you switch back. |
+| Mode                      | What opening a file does                                                                                                                                                                                                                                       |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Inline diff** (default) | Opens a one-column diff: removed lines in red, added lines in green, `✓ Accept \| ✕ Reject` above each change. Accepted changes disappear live. ChatDiff asks once before turning on the two diff settings this needs, and restores them when you switch back. |
+| **Highlights**            | Opens the file normally. Added and changed lines get a green background, removed lines get a red marker (hover to see them), and Accept/Reject appear above each change.                                                                                       |
+
+The **Review** card at the top of the ChatDiff sidebar sums up the chat (`N files changed +A −R`), lists each file with its line counts (hover a row for Accept / Reject), and has **Reject all** and **Accept all**. Accept file, Reject file and previous/next change are also in the editor title bar.
 
 Toggle with **ChatDiff: Toggle highlights / inline diff** or the editor title button.
 
