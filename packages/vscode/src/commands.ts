@@ -1,0 +1,392 @@
+import path from 'node:path';
+import * as vscode from 'vscode';
+import { absolutePath, sessionTitle } from '@chatdiff/core';
+import type { ChatModel, FileState, PendingHunk } from './model/chatModel';
+import type { ReviewService } from './review/reviewService';
+import type { Workspaces } from './store/workspaces';
+import type { ChangesNode, ChangesView } from './views/changesView';
+import type { ChatScm } from './scm/chatScm';
+import { baseUri, blobUri } from './editor/contentProvider';
+import { hunkLineRange } from './editor/decorations';
+import { askClaude, commitChat, exportSummary, hunkAt, stageChat } from './scm/handoff';
+import { WalkthroughPanel } from './walkthrough/walkthroughPanel';
+import { installRecorder } from './setup/install';
+import { runDoctor } from './setup/doctor';
+import { settings, updateSetting, type GroupBy } from './util/settings';
+import { relTime } from './util/format';
+import { log } from './util/log';
+
+export interface Services {
+  ctx: vscode.ExtensionContext;
+  model: ChatModel;
+  review: ReviewService;
+  workspaces: Workspaces;
+  changes: ChangesView;
+  scm: ChatScm;
+  syncConfig: () => void;
+}
+
+const INLINE_CONSENT = 'chatdiff.inlineDiffConsent';
+
+/** Files a menu/lens/tree argument refers to: uri string, Uri, tree node or SCM resource. */
+function filesOf(model: ChatModel, a: unknown): FileState[] {
+  if (!a) return [];
+  if (typeof a === 'string') {
+    const f = model.fileForUri(vscode.Uri.parse(a));
+    return f ? [f] : [];
+  }
+  if (a instanceof vscode.Uri) return [model.fileForUri(a)].filter(Boolean) as FileState[];
+  const node = a as ChangesNode | vscode.SourceControlResourceState;
+  if ('kind' in node) return node.kind === 'file' ? [node.file] : node.files;
+  if ('resourceUri' in node)
+    return [model.fileForUri(node.resourceUri)].filter(Boolean) as FileState[];
+  return [];
+}
+
+async function revealHunk(file: FileState, ph: PendingHunk): Promise<void> {
+  const doc = await vscode.workspace.openTextDocument(file.uri);
+  const range = hunkLineRange(doc, ph);
+  const ed = await vscode.window.showTextDocument(doc, {
+    selection: new vscode.Selection(range.start, range.start),
+    preserveFocus: false,
+  });
+  ed.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+}
+const SAVED_DIFF_SETTINGS = 'chatdiff.savedDiffSettings';
+
+export function registerCommands(s: Services): void {
+  const { ctx, model, review, changes } = s;
+
+  const one = (a: unknown) => filesOf(model, a);
+  /** Resolves the many argument shapes menus and lenses pass to file commands. */
+  const filesFrom = (arg: unknown, multi?: unknown): FileState[] => {
+    if (Array.isArray(multi) && multi.length > 1) return multi.flatMap(one);
+    if (arg) return one(arg);
+    const ed = vscode.window.activeTextEditor;
+    return ed ? one(ed.document.uri) : [];
+  };
+
+  /** The hunk a lens/hover refers to, or the one at the cursor. */
+  const hunkFrom = (
+    uri?: string,
+    id?: string,
+  ): { file: FileState; ph: PendingHunk; version?: number } | undefined => {
+    if (uri && id) {
+      const file = model.fileForUri(vscode.Uri.parse(uri));
+      const ph = file?.pending.find((p) => p.id === id);
+      return file && ph ? { file, ph } : undefined;
+    }
+    const ed = vscode.window.activeTextEditor;
+    const file = ed && model.fileForUri(ed.document.uri);
+    if (!ed || !file) return undefined;
+    const ph = hunkAt(file, ed.selection.active.line);
+    return ph ? { file, ph, version: ed.document.version } : undefined;
+  };
+
+  const ordered = (): FileState[] => changes.visibleFiles();
+
+  /** Jumps to the next/previous pending change across files, in view order. */
+  const navigate = async (dir: 1 | -1): Promise<void> => {
+    const files = ordered().filter((f) => f.pending.length > 0 && !f.large && f.liveText !== null);
+    if (files.length === 0) {
+      void vscode.window.setStatusBarMessage('$(check) ChatDiff: nothing left to review', 3000);
+      return;
+    }
+    const ed = vscode.window.activeTextEditor;
+    const cur = ed ? files.findIndex((f) => f.uri.fsPath === ed.document.uri.fsPath) : -1;
+    const line = ed?.selection.active.line ?? -1;
+    let target: { file: FileState; ph: PendingHunk } | undefined;
+    if (cur >= 0) {
+      const f = files[cur]!;
+      const ph =
+        dir === 1
+          ? f.pending.find((p) => p.hunk.newStart > line)
+          : f.pending.toReversed().find((p) => p.hunk.newStart < line);
+      if (ph) target = { file: f, ph };
+    }
+    if (!target) {
+      const next = files[(cur + dir + files.length) % files.length] ?? files[0]!;
+      const ph = dir === 1 ? next.pending[0]! : next.pending[next.pending.length - 1]!;
+      target = { file: next, ph };
+    }
+    await revealHunk(target.file, target.ph);
+  };
+
+  const afterAction = async (file: FileState): Promise<void> => {
+    if (!settings().autoAdvance) return;
+    const fresh = model.fileForUri(file.uri);
+    if (fresh && fresh.pending.length > 0) await navigate(1);
+    else if (model.totals().toReview > 0) await navigate(1);
+  };
+
+  /** One-column diff + diff CodeLens are global settings: ask once, remember old values. */
+  const ensureInlineDiffSettings = async (): Promise<void> => {
+    const cfg = vscode.workspace.getConfiguration('diffEditor');
+    if (cfg.get('renderSideBySide') === false && cfg.get('codeLens') === true) return;
+    const consent = ctx.globalState.get<string>(INLINE_CONSENT);
+    if (consent === 'never') return;
+    if (!consent) {
+      const pick = await vscode.window.showInformationMessage(
+        'Show ChatDiff diffs in one column with Accept/Reject above each change? This sets two global VS Code settings (diffEditor.renderSideBySide, diffEditor.codeLens). Switching back to highlights mode restores them.',
+        'Use one column',
+        'Keep side by side',
+      );
+      await ctx.globalState.update(INLINE_CONSENT, pick === 'Use one column' ? 'yes' : 'never');
+      if (pick !== 'Use one column') return;
+    }
+    await ctx.globalState.update(SAVED_DIFF_SETTINGS, {
+      renderSideBySide: cfg.inspect('renderSideBySide')?.globalValue,
+      codeLens: cfg.inspect('codeLens')?.globalValue,
+    });
+    await cfg.update('renderSideBySide', false, vscode.ConfigurationTarget.Global);
+    await cfg.update('codeLens', true, vscode.ConfigurationTarget.Global);
+  };
+
+  const restoreDiffSettings = async (): Promise<void> => {
+    const saved = ctx.globalState.get<{ renderSideBySide?: boolean; codeLens?: boolean }>(
+      SAVED_DIFF_SETTINGS,
+    );
+    if (!saved) return;
+    const cfg = vscode.workspace.getConfiguration('diffEditor');
+    await cfg.update('renderSideBySide', saved.renderSideBySide, vscode.ConfigurationTarget.Global);
+    await cfg.update('codeLens', saved.codeLens, vscode.ConfigurationTarget.Global);
+    await ctx.globalState.update(SAVED_DIFF_SETTINGS, undefined);
+  };
+
+  const openDiff = async (f: FileState): Promise<void> => {
+    await ensureInlineDiffSettings();
+    const name = path.basename(f.entry.path);
+    const right =
+      f.liveText === null ? blobUri(f.uri.fsPath, model.active!.root.root, null, 'deleted') : f.uri;
+    await vscode.commands.executeCommand(
+      'vscode.diff',
+      baseUri(f.uri.fsPath),
+      right,
+      `${name} · ChatDiff (to review)`,
+      { preview: true },
+    );
+  };
+
+  const openFile = async (f: FileState): Promise<void> => {
+    if (settings().reviewMode === 'inlineDiff' || f.large || f.liveText === null || f.content) {
+      if (f.content && f.liveText !== null)
+        await vscode.window.showTextDocument(f.uri, { preview: true });
+      else await openDiff(f);
+      return;
+    }
+    const first = f.pending[0];
+    if (first) await revealHunk(f, first);
+    else await vscode.window.showTextDocument(f.uri, { preview: true });
+  };
+
+  const reg = (id: string, fn: (...args: never[]) => unknown) =>
+    ctx.subscriptions.push(
+      vscode.commands.registerCommand(`chatdiff.${id}`, async (...args: never[]) => {
+        try {
+          await fn(...args);
+        } catch (err) {
+          log.error(`Command ${id}`, err);
+          void vscode.window.showErrorMessage(`ChatDiff: ${(err as Error).message}`);
+        }
+      }),
+    );
+
+  // ----------------------------------------------------------------- chats
+  reg('selectChat', async (sessionId?: string) => {
+    let id = typeof sessionId === 'string' ? sessionId : undefined;
+    if (!id) {
+      const items = s.workspaces.sessions().map(({ meta }) => ({
+        label: `${model.active?.meta.sessionId === meta.sessionId ? '$(eye) ' : ''}${sessionTitle(meta, 70)}`,
+        description: `${relTime(meta.lastEventAt)} ago`,
+        detail: meta.branch
+          ? `branch ${meta.branch} · ${meta.sessionId.slice(0, 8)}`
+          : meta.sessionId.slice(0, 8),
+        id: meta.sessionId,
+      }));
+      const auto = {
+        label: '$(sync) Follow the most recent chat',
+        description: '',
+        detail: undefined,
+        id: '',
+      };
+      const pick = await vscode.window.showQuickPick([auto, ...items], {
+        title: 'ChatDiff: select chat',
+        matchOnDetail: true,
+      });
+      if (!pick) return;
+      id = pick.id || undefined;
+    }
+    model.select(id);
+  });
+  reg('followActiveChat', () => model.select(undefined));
+  reg('pinChat', (node?: { meta: { sessionId: string } }) =>
+    model.select(node?.meta.sessionId ?? model.active?.meta.sessionId),
+  );
+  reg('refresh', async () => {
+    s.workspaces.refresh();
+    await model.refresh();
+  });
+
+  // ----------------------------------------------------------------- open
+  reg('openFile', async (arg?: unknown) => {
+    const [f] = filesFrom(arg);
+    if (f) await openFile(f);
+  });
+  reg('openDiff', async (arg?: unknown) => {
+    const [f] = filesFrom(arg);
+    if (f) await openDiff(f);
+  });
+  reg(
+    'openStepDiff',
+    async (p: string, before: string | null, after: string | null, label: string) => {
+      const active = model.active;
+      if (!active) return;
+      const abs = absolutePath(p, active.root.root);
+      await vscode.commands.executeCommand(
+        'vscode.diff',
+        blobUri(abs, active.root.root, before, 'before'),
+        blobUri(abs, active.root.root, after, 'after'),
+        `${path.basename(p)} · ${label} (before ↔ after)`,
+        { preview: true },
+      );
+    },
+  );
+  reg('openAllChanges', async () => {
+    const active = model.active;
+    if (!active) return;
+    const resources = ordered().map((f) => {
+      const original = f.entry.baseline
+        ? blobUri(f.uri.fsPath, active.root.root, f.entry.baseline, 'baseline')
+        : undefined;
+      const modified = f.liveText === null ? undefined : f.uri;
+      return [f.uri, original, modified] as [
+        vscode.Uri,
+        vscode.Uri | undefined,
+        vscode.Uri | undefined,
+      ];
+    });
+    await vscode.commands.executeCommand(
+      'vscode.changes',
+      `ChatDiff: ${sessionTitle(active.meta, 50)}`,
+      resources,
+    );
+  });
+  reg('showOriginal', async (uri?: string, id?: string) => {
+    const h = hunkFrom(uri, id);
+    if (!h) return;
+    await openDiff(h.file);
+    const ed = vscode.window.activeTextEditor;
+    if (ed && ed.document.uri.fsPath === h.file.uri.fsPath) {
+      const r = hunkLineRange(ed.document, h.ph);
+      ed.revealRange(r, vscode.TextEditorRevealType.InCenter);
+    }
+  });
+
+  // --------------------------------------------------------------- review
+  reg('acceptChange', async (uri?: string, id?: string, version?: number) => {
+    const h = hunkFrom(uri, id);
+    if (!h) return;
+    if (await review.acceptHunk(h.file, h.ph.id, version ?? h.version)) await afterAction(h.file);
+  });
+  reg('rejectChange', async (uri?: string, id?: string, version?: number) => {
+    const h = hunkFrom(uri, id);
+    if (!h) return;
+    if (await review.rejectHunk(h.file, h.ph.id, version ?? h.version)) await afterAction(h.file);
+  });
+  reg('acceptFile', async (arg?: unknown, multi?: unknown) => {
+    const files = filesFrom(arg, multi);
+    for (const f of files) await review.acceptFile(f);
+    if (files.length === 1 && files[0]) await afterAction(files[0]);
+  });
+  reg('rejectFile', async (arg?: unknown, multi?: unknown) => {
+    const files = filesFrom(arg, multi);
+    if (files.length > 1) await review.rejectAll(files);
+    else if (files[0]) await review.rejectFile(files[0]);
+  });
+  reg('acceptAll', async () => {
+    const files = ordered();
+    const n = files.filter((f) => model.isPending(f)).length;
+    if (n === 0) return;
+    await review.acceptAll(files);
+    void vscode.window.setStatusBarMessage(
+      `$(check-all) Accepted ${n} file${n === 1 ? '' : 's'}`,
+      3000,
+    );
+  });
+  reg('rejectAll', () => review.rejectAll(ordered()));
+  reg('nextChange', () => navigate(1));
+  reg('previousChange', () => navigate(-1));
+  reg('nextFile', async (uri?: string) => {
+    const files = ordered().filter((f) => model.isPending(f));
+    if (files.length === 0) return;
+    const cur = uri ? files.findIndex((f) => f.uri.toString() === uri) : -1;
+    await openFile(files[(cur + 1) % files.length]!);
+  });
+  reg('walkthrough', () => WalkthroughPanel.show(ctx, model, review, ordered));
+
+  // ----------------------------------------------------------------- view
+  reg('toggleReviewMode', async () => {
+    const next = settings().reviewMode === 'highlights' ? 'inlineDiff' : 'highlights';
+    await updateSetting('reviewMode', next);
+    if (next === 'highlights') await restoreDiffSettings();
+    const ed = vscode.window.activeTextEditor;
+    const f = ed && model.fileForUri(ed.document.uri);
+    if (f) await openFile(f);
+    void vscode.window.setStatusBarMessage(
+      `ChatDiff: ${next === 'highlights' ? 'highlights' : 'inline diff'} mode`,
+      2500,
+    );
+  });
+  reg('groupBy', async () => {
+    const pick = await vscode.window.showQuickPick(
+      [
+        {
+          label: 'Turn',
+          description: 'by the prompt that first changed each file',
+          value: 'turn' as GroupBy,
+        },
+        { label: 'Folder', value: 'folder' as GroupBy },
+        { label: 'Flat', value: 'flat' as GroupBy },
+      ],
+      { title: 'Group changes by' },
+    );
+    if (pick) await updateSetting('groupBy', pick.value);
+  });
+  reg('filterToReview', () => changes.setFilters({ toReviewOnly: !changes.filters.toReviewOnly }));
+  reg('filterClaudeOnly', () => changes.setFilters({ claudeOnly: !changes.filters.claudeOnly }));
+
+  // ------------------------------------------------------------------ git
+  reg('stageChat', (mode?: unknown) =>
+    stageChat(model, mode === 'all' || mode === 'accepted' ? mode : undefined),
+  );
+  reg('commitChat', async () => {
+    const box = s.scm.inputBox;
+    if (await commitChat(model, box?.value)) {
+      if (box) box.value = '';
+    }
+  });
+  reg('exportSummary', () => exportSummary(model));
+  reg('askClaude', async (uri?: string, id?: string) => {
+    const h = hunkFrom(uri, id);
+    const [f] = h ? [h.file] : filesFrom(undefined);
+    if (f) await askClaude(model, f, h?.ph);
+  });
+
+  // ---------------------------------------------------------------- setup
+  reg('installRecorder', () => installRecorder(ctx));
+  reg('doctor', () => runDoctor(s.workspaces));
+  reg('showLogs', () => log.show());
+  reg('togglePause', async () => {
+    const roots = s.workspaces.all();
+    if (roots.length === 0) return;
+    const paused = !roots.every((r) => r.store.config().paused);
+    for (const r of roots) {
+      r.store.init();
+      r.store.writeConfig({ ...r.store.config(), paused });
+    }
+    s.syncConfig();
+    void vscode.window.showInformationMessage(
+      `ChatDiff: recording ${paused ? 'paused' : 'resumed'} for this workspace.`,
+    );
+  });
+}

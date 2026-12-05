@@ -1,0 +1,77 @@
+import * as vscode from 'vscode';
+import { ChatModel } from './model/chatModel';
+import { ReviewService } from './review/reviewService';
+import { Workspaces } from './store/workspaces';
+import { BASE_SCHEME, BLOB_SCHEME, ChatContentProvider } from './editor/contentProvider';
+import { DecorationController } from './editor/decorations';
+import { ChatCodeLensProvider } from './editor/codeLens';
+import { ChangesView } from './views/changesView';
+import { SessionsView } from './views/sessionsView';
+import { TimelineView } from './views/timelineView';
+import { TasksView } from './views/tasksView';
+import { ChatFileDecorations, StatusBar } from './views/statusAndBadges';
+import { ChatScm } from './scm/chatScm';
+import { registerCommands } from './commands';
+import { recorderConfig, settings } from './util/settings';
+import { log } from './util/log';
+
+/** Returned from activate() for integration tests. */
+export interface ChatDiffApi {
+  model: ChatModel;
+  workspaces: Workspaces;
+  review: ReviewService;
+  changes: ChangesView;
+}
+
+export function activate(ctx: vscode.ExtensionContext): ChatDiffApi {
+  const t0 = performance.now();
+  const workspaces = new Workspaces();
+  const model = new ChatModel(workspaces);
+  const review = new ReviewService(model);
+  const content = new ChatContentProvider(model, workspaces);
+  const changes = new ChangesView(model, ctx.workspaceState);
+  const scm = new ChatScm(model);
+
+  /** Mirrors recorder-relevant settings into each existing store's config.json. */
+  const syncConfig = () => {
+    const s = settings();
+    for (const root of workspaces.all()) {
+      if (!root.store.exists()) continue;
+      const cur = root.store.config();
+      const next = recorderConfig(s, cur.paused);
+      if (JSON.stringify(cur) !== JSON.stringify(next)) root.store.writeConfig(next);
+    }
+  };
+
+  ctx.subscriptions.push(
+    workspaces,
+    model,
+    content,
+    changes,
+    scm,
+    vscode.workspace.registerTextDocumentContentProvider(BLOB_SCHEME, content),
+    vscode.workspace.registerTextDocumentContentProvider(BASE_SCHEME, content),
+    new DecorationController(model),
+    vscode.languages.registerCodeLensProvider({ scheme: 'file' }, new ChatCodeLensProvider(model)),
+    new SessionsView(model, workspaces),
+    new TimelineView(model),
+    new TasksView(model),
+    new StatusBar(model),
+    new ChatFileDecorations(model),
+    workspaces.onDidChange(syncConfig),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('chatdiff')) syncConfig();
+    }),
+    { dispose: () => log.dispose() },
+  );
+  registerCommands({ ctx, model, review, workspaces, changes, scm, syncConfig });
+  syncConfig();
+  log.info(
+    `ChatDiff activated in ${(performance.now() - t0).toFixed(0)} ms (${workspaces.all().length} root(s))`,
+  );
+  return { model, workspaces, review, changes };
+}
+
+export function deactivate(): void {
+  // Disposables registered on the context clean up everything.
+}

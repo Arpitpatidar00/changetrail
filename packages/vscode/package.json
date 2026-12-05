@@ -1,0 +1,637 @@
+{
+  "name": "chatdiff",
+  "displayName": "ChatDiff: Review Claude Code changes per chat",
+  "description": "See exactly what each Claude Code chat changed, grouped by prompt, and accept or reject it inline.",
+  "version": "0.1.0",
+  "publisher": "chatdiff",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.94.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "keywords": [
+    "claude",
+    "claude code",
+    "ai",
+    "review",
+    "diff",
+    "agent"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Review actions that write files are disabled in untrusted workspaces."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "chatdiff",
+          "title": "ChatDiff",
+          "icon": "media/chatdiff.svg"
+        }
+      ]
+    },
+    "views": {
+      "chatdiff": [
+        {
+          "id": "chatdiff.sessions",
+          "name": "Sessions",
+          "icon": "media/chatdiff.svg"
+        },
+        {
+          "id": "chatdiff.changes",
+          "name": "Changes",
+          "icon": "media/chatdiff.svg"
+        },
+        {
+          "id": "chatdiff.timeline",
+          "name": "Timeline",
+          "icon": "media/chatdiff.svg",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "chatdiff.tasks",
+          "name": "Tasks",
+          "icon": "media/chatdiff.svg",
+          "visibility": "collapsed"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "chatdiff.sessions",
+        "when": "!chatdiff.hasSessions",
+        "contents": "No Claude Code chats recorded for this workspace yet.\n\nChatDiff records what each chat changes through a small Claude Code plugin (hooks). Install it once, then start a chat.\n[Install recorder](command:chatdiff.installRecorder)\n[Run Doctor](command:chatdiff.doctor)"
+      },
+      {
+        "view": "chatdiff.changes",
+        "when": "chatdiff.hasSessions && !chatdiff.hasChanges",
+        "contents": "This chat has not changed any files yet."
+      }
+    ],
+    "commands": [
+      {
+        "command": "chatdiff.selectChat",
+        "title": "Select chat",
+        "category": "ChatDiff",
+        "icon": "$(list-selection)"
+      },
+      {
+        "command": "chatdiff.followActiveChat",
+        "title": "Follow the most recent chat",
+        "category": "ChatDiff",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "chatdiff.pinChat",
+        "title": "Pin chat",
+        "category": "ChatDiff",
+        "icon": "$(pinned)"
+      },
+      {
+        "command": "chatdiff.refresh",
+        "title": "Refresh",
+        "category": "ChatDiff",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "chatdiff.openAllChanges",
+        "title": "Open all changes",
+        "category": "ChatDiff",
+        "icon": "$(diff-multiple)"
+      },
+      {
+        "command": "chatdiff.openFile",
+        "title": "Open changes",
+        "category": "ChatDiff"
+      },
+      {
+        "command": "chatdiff.openDiff",
+        "title": "Open diff",
+        "category": "ChatDiff",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "chatdiff.openStepDiff",
+        "title": "Open step diff",
+        "category": "ChatDiff"
+      },
+      {
+        "command": "chatdiff.acceptChange",
+        "title": "Accept change",
+        "category": "ChatDiff",
+        "icon": "$(check)"
+      },
+      {
+        "command": "chatdiff.rejectChange",
+        "title": "Reject change",
+        "category": "ChatDiff",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "chatdiff.showOriginal",
+        "title": "Show original",
+        "category": "ChatDiff"
+      },
+      {
+        "command": "chatdiff.acceptFile",
+        "title": "Accept file",
+        "category": "ChatDiff",
+        "icon": "$(check)"
+      },
+      {
+        "command": "chatdiff.rejectFile",
+        "title": "Reject file",
+        "category": "ChatDiff",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "chatdiff.acceptAll",
+        "title": "Accept all",
+        "category": "ChatDiff",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "chatdiff.rejectAll",
+        "title": "Reject all",
+        "category": "ChatDiff",
+        "icon": "$(close-all)"
+      },
+      {
+        "command": "chatdiff.nextChange",
+        "title": "Next change",
+        "category": "ChatDiff",
+        "icon": "$(arrow-down)"
+      },
+      {
+        "command": "chatdiff.previousChange",
+        "title": "Previous change",
+        "category": "ChatDiff",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "chatdiff.nextFile",
+        "title": "Next file",
+        "category": "ChatDiff"
+      },
+      {
+        "command": "chatdiff.walkthrough",
+        "title": "Walkthrough",
+        "category": "ChatDiff",
+        "icon": "$(play)"
+      },
+      {
+        "command": "chatdiff.toggleReviewMode",
+        "title": "Toggle highlights / inline diff",
+        "category": "ChatDiff",
+        "icon": "$(diff-single)"
+      },
+      {
+        "command": "chatdiff.groupBy",
+        "title": "Group changes by\u2026",
+        "category": "ChatDiff",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "chatdiff.filterToReview",
+        "title": "Filter: to review only",
+        "category": "ChatDiff",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "chatdiff.filterClaudeOnly",
+        "title": "Filter: Claude only",
+        "category": "ChatDiff",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "chatdiff.stageChat",
+        "title": "Stage chat changes",
+        "category": "ChatDiff",
+        "icon": "$(add)"
+      },
+      {
+        "command": "chatdiff.commitChat",
+        "title": "Commit chat changes",
+        "category": "ChatDiff",
+        "icon": "$(check)"
+      },
+      {
+        "command": "chatdiff.exportSummary",
+        "title": "Export summary (Markdown)",
+        "category": "ChatDiff",
+        "icon": "$(markdown)"
+      },
+      {
+        "command": "chatdiff.askClaude",
+        "title": "Ask Claude about change",
+        "category": "ChatDiff",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "chatdiff.installRecorder",
+        "title": "Install recorder",
+        "category": "ChatDiff",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "chatdiff.doctor",
+        "title": "Doctor",
+        "category": "ChatDiff",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "chatdiff.showLogs",
+        "title": "Show logs",
+        "category": "ChatDiff",
+        "icon": "$(output)"
+      },
+      {
+        "command": "chatdiff.togglePause",
+        "title": "Pause / resume recording",
+        "category": "ChatDiff",
+        "icon": "$(debug-pause)"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "chatdiff.openFile",
+          "when": "false"
+        },
+        {
+          "command": "chatdiff.openDiff",
+          "when": "false"
+        },
+        {
+          "command": "chatdiff.openStepDiff",
+          "when": "false"
+        },
+        {
+          "command": "chatdiff.showOriginal",
+          "when": "false"
+        },
+        {
+          "command": "chatdiff.pinChat",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "chatdiff.followActiveChat",
+          "when": "view == chatdiff.sessions && chatdiff.pinned",
+          "group": "navigation@1"
+        },
+        {
+          "command": "chatdiff.refresh",
+          "when": "view == chatdiff.sessions",
+          "group": "navigation@2"
+        },
+        {
+          "command": "chatdiff.installRecorder",
+          "when": "view == chatdiff.sessions",
+          "group": "1_setup@1"
+        },
+        {
+          "command": "chatdiff.doctor",
+          "when": "view == chatdiff.sessions",
+          "group": "1_setup@2"
+        },
+        {
+          "command": "chatdiff.togglePause",
+          "when": "view == chatdiff.sessions",
+          "group": "1_setup@3"
+        },
+        {
+          "command": "chatdiff.acceptAll",
+          "when": "view == chatdiff.changes && chatdiff.hasPending",
+          "group": "navigation@1"
+        },
+        {
+          "command": "chatdiff.rejectAll",
+          "when": "view == chatdiff.changes && chatdiff.hasPending",
+          "group": "navigation@2"
+        },
+        {
+          "command": "chatdiff.openAllChanges",
+          "when": "view == chatdiff.changes && chatdiff.hasChanges",
+          "group": "navigation@3"
+        },
+        {
+          "command": "chatdiff.walkthrough",
+          "when": "view == chatdiff.changes && chatdiff.hasPending",
+          "group": "navigation@4"
+        },
+        {
+          "command": "chatdiff.groupBy",
+          "when": "view == chatdiff.changes",
+          "group": "1_view@1"
+        },
+        {
+          "command": "chatdiff.filterToReview",
+          "when": "view == chatdiff.changes",
+          "group": "1_view@2"
+        },
+        {
+          "command": "chatdiff.filterClaudeOnly",
+          "when": "view == chatdiff.changes",
+          "group": "1_view@3"
+        },
+        {
+          "command": "chatdiff.toggleReviewMode",
+          "when": "view == chatdiff.changes",
+          "group": "1_view@4"
+        },
+        {
+          "command": "chatdiff.stageChat",
+          "when": "view == chatdiff.changes && chatdiff.hasChanges",
+          "group": "2_git@1"
+        },
+        {
+          "command": "chatdiff.commitChat",
+          "when": "view == chatdiff.changes && chatdiff.hasChanges",
+          "group": "2_git@2"
+        },
+        {
+          "command": "chatdiff.exportSummary",
+          "when": "view == chatdiff.changes && chatdiff.hasChanges",
+          "group": "2_git@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "chatdiff.acceptFile",
+          "when": "view == chatdiff.changes && viewItem =~ /pending/",
+          "group": "inline@1"
+        },
+        {
+          "command": "chatdiff.rejectFile",
+          "when": "view == chatdiff.changes && viewItem =~ /file/ && viewItem =~ /restorable/",
+          "group": "inline@2"
+        },
+        {
+          "command": "chatdiff.openDiff",
+          "when": "view == chatdiff.changes && viewItem =~ /file/",
+          "group": "inline@3"
+        },
+        {
+          "command": "chatdiff.acceptFile",
+          "when": "view == chatdiff.changes && viewItem =~ /group/",
+          "group": "inline@1"
+        },
+        {
+          "command": "chatdiff.pinChat",
+          "when": "view == chatdiff.sessions && viewItem == session",
+          "group": "inline@1"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "chatdiff.toggleReviewMode",
+          "when": "chatdiff.editorHasChanges",
+          "group": "navigation@90"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "chatdiff.acceptAll",
+          "when": "scmProvider == chatdiff",
+          "group": "navigation@1"
+        },
+        {
+          "command": "chatdiff.stageChat",
+          "when": "scmProvider == chatdiff",
+          "group": "navigation@2"
+        }
+      ],
+      "scm/resourceState/context": [
+        {
+          "command": "chatdiff.acceptFile",
+          "when": "scmProvider == chatdiff && scmResourceGroup == toReview",
+          "group": "inline@1"
+        },
+        {
+          "command": "chatdiff.rejectFile",
+          "when": "scmProvider == chatdiff",
+          "group": "inline@2"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "chatdiff.acceptChange",
+        "key": "ctrl+; y",
+        "mac": "cmd+; y",
+        "when": "editorTextFocus && chatdiff.editorHasChanges"
+      },
+      {
+        "command": "chatdiff.rejectChange",
+        "key": "ctrl+; n",
+        "mac": "cmd+; n",
+        "when": "editorTextFocus && chatdiff.editorHasChanges"
+      },
+      {
+        "command": "chatdiff.nextChange",
+        "key": "ctrl+; j",
+        "mac": "cmd+; j",
+        "when": "chatdiff.hasPending"
+      },
+      {
+        "command": "chatdiff.previousChange",
+        "key": "ctrl+; k",
+        "mac": "cmd+; k",
+        "when": "chatdiff.hasPending"
+      },
+      {
+        "command": "chatdiff.acceptFile",
+        "key": "ctrl+; shift+y",
+        "mac": "cmd+; shift+y",
+        "when": "editorTextFocus && chatdiff.editorHasChanges"
+      },
+      {
+        "command": "chatdiff.rejectFile",
+        "key": "ctrl+; shift+n",
+        "mac": "cmd+; shift+n",
+        "when": "editorTextFocus && chatdiff.editorHasChanges"
+      },
+      {
+        "command": "chatdiff.walkthrough",
+        "key": "ctrl+; w",
+        "mac": "cmd+; w",
+        "when": "chatdiff.hasPending"
+      }
+    ],
+    "configuration": {
+      "title": "ChatDiff",
+      "properties": {
+        "chatdiff.reviewMode": {
+          "type": "string",
+          "enum": [
+            "highlights",
+            "inlineDiff"
+          ],
+          "enumDescriptions": [
+            "Open files normally with highlighted changes and Accept/Reject above each one.",
+            "Open files in a one-column diff against what you have not reviewed yet."
+          ],
+          "default": "highlights",
+          "description": "How files open from ChatDiff."
+        },
+        "chatdiff.autoFollowActiveChat": {
+          "type": "boolean",
+          "default": true,
+          "description": "Switch to the chat with the most recent activity automatically (unless one is pinned)."
+        },
+        "chatdiff.groupBy": {
+          "type": "string",
+          "enum": [
+            "turn",
+            "folder",
+            "flat"
+          ],
+          "default": "turn",
+          "description": "How the Changes view groups files."
+        },
+        "chatdiff.hideFormatting": {
+          "type": "boolean",
+          "default": true,
+          "description": "Collapse files only changed by formatters (prettier, cargo fmt, \u2026) and generated files into their own groups."
+        },
+        "chatdiff.treatMyEditsAsReviewed": {
+          "type": "boolean",
+          "default": true,
+          "description": "Changes you made yourself are not listed as pending review."
+        },
+        "chatdiff.autoAdvance": {
+          "type": "boolean",
+          "default": true,
+          "description": "After Accept/Reject, move to the next change."
+        },
+        "chatdiff.secretGlobs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "*.pfx",
+            "id_rsa*",
+            "id_ed25519*",
+            "id_ecdsa*",
+            ".npmrc",
+            ".netrc"
+          ],
+          "description": "Files whose content is never stored (they are still listed)."
+        },
+        "chatdiff.maxFileSizeMB": {
+          "type": "number",
+          "default": 5,
+          "minimum": 1,
+          "description": "Files larger than this are listed without storing content."
+        },
+        "chatdiff.retentionDays": {
+          "type": "number",
+          "default": 30,
+          "minimum": 1,
+          "description": "Delete recorded chats older than this."
+        },
+        "chatdiff.injectRejectNotes": {
+          "type": "boolean",
+          "default": false,
+          "description": "Tell Claude, on your next prompt, which of its changes you rejected so it does not re-apply them."
+        },
+        "chatdiff.storePrompts": {
+          "type": "boolean",
+          "default": true,
+          "description": "Store your prompts (truncated to 2,000 characters) to label turns."
+        },
+        "chatdiff.quickDiff": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also show chat changes in the editor gutter through the SCM quick diff (next to Git's)."
+        },
+        "chatdiff.pluginMarketplace": {
+          "type": "string",
+          "default": "",
+          "description": "Claude Code plugin marketplace that hosts ChatDiff (e.g. owner/chatdiff). When set, \"Install recorder\" opens Claude Code's plugin dialog."
+        }
+      }
+    },
+    "colors": [
+      {
+        "id": "chatdiff.addedLineBackground",
+        "description": "Background of lines a chat added or changed.",
+        "defaults": {
+          "dark": "diffEditor.insertedLineBackground",
+          "light": "diffEditor.insertedLineBackground",
+          "highContrast": "diffEditor.insertedLineBackground",
+          "highContrastLight": "diffEditor.insertedLineBackground"
+        }
+      },
+      {
+        "id": "chatdiff.removedForeground",
+        "description": "Marker for lines a chat removed.",
+        "defaults": {
+          "dark": "editorGutter.deletedBackground",
+          "light": "editorGutter.deletedBackground",
+          "highContrast": "editorGutter.deletedBackground",
+          "highContrastLight": "editorGutter.deletedBackground"
+        }
+      },
+      {
+        "id": "chatdiff.addedGutter",
+        "description": "Gutter bar for lines a chat added or changed.",
+        "defaults": {
+          "dark": "editorGutter.addedBackground",
+          "light": "editorGutter.addedBackground",
+          "highContrast": "editorGutter.addedBackground",
+          "highContrastLight": "editorGutter.addedBackground"
+        }
+      },
+      {
+        "id": "chatdiff.fileBadgeForeground",
+        "description": "Explorer and tab color of files the active chat changed.",
+        "defaults": {
+          "dark": "gitDecoration.modifiedResourceForeground",
+          "light": "gitDecoration.modifiedResourceForeground",
+          "highContrast": "gitDecoration.modifiedResourceForeground",
+          "highContrastLight": "gitDecoration.modifiedResourceForeground"
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "cd ../.. && node scripts/build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Arpitpatidar00/chatdiff.git"
+  },
+  "homepage": "https://github.com/Arpitpatidar00/chatdiff#readme",
+  "bugs": {
+    "url": "https://github.com/Arpitpatidar00/chatdiff/issues"
+  },
+  "devDependencies": {
+    "@types/vscode": "1.94.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1"
+  }
+}

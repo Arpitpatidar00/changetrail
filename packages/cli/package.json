@@ -1,0 +1,12 @@
+{
+  "name": "@chatdiff/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "chatdiff": "dist/chatdiff.cjs"
+  },
+  "dependencies": {
+    "@chatdiff/core": "workspace:*"
+  }
+}

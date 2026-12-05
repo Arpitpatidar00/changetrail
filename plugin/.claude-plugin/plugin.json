@@ -1,0 +1,13 @@
+{
+  "name": "chatdiff",
+  "version": "0.1.0",
+  "description": "Records what each Claude Code chat changes so you can review it per chat and per prompt in your editor.",
+  "author": {
+    "name": "Arpit Patidar",
+    "url": "https://github.com/Arpitpatidar00"
+  },
+  "license": "MIT",
+  "keywords": ["review", "diff", "changes", "vscode"],
+  "homepage": "https://github.com/Arpitpatidar00/chatdiff",
+  "repository": "https://github.com/Arpitpatidar00/chatdiff"
+}

@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "baseUrl": "../..", "types": ["node", "vscode"], "lib": ["ES2023", "DOM"] },
+  "include": ["src"]
+}

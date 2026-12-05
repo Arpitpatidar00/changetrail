@@ -1,0 +1,272 @@
+import path from 'node:path';
+import * as vscode from 'vscode';
+import { isOutsideWorkspace, truncate, type TurnEntry } from '@chatdiff/core';
+import type { ChatModel, FileState } from '../model/chatModel';
+import { settings } from '../util/settings';
+import { fmtDuration } from '../util/format';
+
+export type ChangesNode =
+  | {
+      kind: 'group';
+      id: string;
+      label: string;
+      description?: string;
+      tooltip?: vscode.MarkdownString;
+      files: FileState[];
+      collapsed: boolean;
+      icon?: string;
+    }
+  | { kind: 'file'; file: FileState; parent?: string };
+
+export interface ChangesFilters {
+  toReviewOnly: boolean;
+  claudeOnly: boolean;
+}
+
+const STATUS_WORD = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed' } as const;
+
+export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode.Disposable {
+  private readonly emitter = new vscode.EventEmitter<ChangesNode | undefined>();
+  readonly onDidChangeTreeData = this.emitter.event;
+  readonly view: vscode.TreeView<ChangesNode>;
+  private readonly sub: vscode.Disposable;
+  filters: ChangesFilters;
+
+  constructor(
+    private readonly model: ChatModel,
+    private readonly state: vscode.Memento,
+  ) {
+    this.filters = state.get<ChangesFilters>('chatdiff.filters', {
+      toReviewOnly: false,
+      claudeOnly: false,
+    });
+    this.view = vscode.window.createTreeView('chatdiff.changes', {
+      treeDataProvider: this,
+      showCollapseAll: true,
+      canSelectMany: true,
+    });
+    this.sub = model.onDidChange(() => this.refresh());
+    this.refresh();
+  }
+
+  setFilters(next: Partial<ChangesFilters>): void {
+    this.filters = { ...this.filters, ...next };
+    void this.state.update('chatdiff.filters', this.filters);
+    this.refresh();
+  }
+
+  refresh(): void {
+    const t = this.model.totals();
+    const active = this.model.active;
+    void vscode.commands.executeCommand('setContext', 'chatdiff.hasChanges', t.files > 0);
+    void vscode.commands.executeCommand('setContext', 'chatdiff.hasPending', t.toReview > 0);
+    this.view.badge = t.toReview
+      ? { value: t.toReview, tooltip: `${t.toReview} file${t.toReview === 1 ? '' : 's'} to review` }
+      : undefined;
+    const filters = [
+      this.filters.toReviewOnly && 'to review',
+      this.filters.claudeOnly && 'Claude only',
+    ].filter(Boolean);
+    this.view.description = active
+      ? `${t.files} files · +${t.added} −${t.removed}${filters.length ? ` · ${filters.join(', ')}` : ''}`
+      : undefined;
+    this.emitter.fire(undefined);
+  }
+
+  /** Files after filters, in view order (used for next/prev navigation too). */
+  visibleFiles(): FileState[] {
+    return this.model.fileStates().filter((f) => {
+      if (this.filters.toReviewOnly && !this.model.isPending(f)) return false;
+      if (this.filters.claudeOnly && f.pending.length === 0 && f.hiddenMine > 0 && !f.content)
+        return false;
+      return true;
+    });
+  }
+
+  getChildren(node?: ChangesNode): ChangesNode[] {
+    if (node?.kind === 'group')
+      return node.files.map((file) => ({ kind: 'file', file, parent: node.id }));
+    if (node) return [];
+    const files = this.visibleFiles();
+    const s = settings();
+    if (s.groupBy === 'flat') return files.map((file) => ({ kind: 'file', file }));
+    if (s.groupBy === 'folder') return this.byFolder(files);
+    return this.byTurn(files, s.hideFormatting);
+  }
+
+  private byFolder(files: FileState[]): ChangesNode[] {
+    const groups = new Map<string, FileState[]>();
+    for (const f of files) {
+      const dir = isOutsideWorkspace(f.entry.path)
+        ? 'Outside workspace'
+        : path.posix.dirname(f.entry.path);
+      groups.set(dir, [...(groups.get(dir) ?? []), f]);
+    }
+    return [...groups.entries()]
+      .toSorted(([a], [b]) => a.localeCompare(b))
+      .map(([dir, fs]) => ({
+        kind: 'group',
+        id: `dir:${dir}`,
+        label: dir === '.' ? '(root)' : dir,
+        description: countLabel(fs),
+        files: fs,
+        collapsed: false,
+        icon: 'folder',
+      }));
+  }
+
+  private byTurn(files: FileState[], hideFormatting: boolean): ChangesNode[] {
+    const view = this.model.active?.view;
+    const turns = new Map<number, TurnEntry>((view?.turns ?? []).map((t) => [t.turn, t]));
+    const byTurn = new Map<number, FileState[]>();
+    const formatting = new Map<string, FileState[]>();
+    const generated: FileState[] = [];
+    const outside: FileState[] = [];
+    for (const f of files) {
+      if (isOutsideWorkspace(f.entry.path)) outside.push(f);
+      else if (hideFormatting && f.entry.formatterOnly) {
+        const cmd = f.entry.changes[0]?.command ?? 'formatter';
+        formatting.set(cmd, [...(formatting.get(cmd) ?? []), f]);
+      } else if (hideFormatting && f.entry.generated) generated.push(f);
+      else byTurn.set(f.entry.firstTurn, [...(byTurn.get(f.entry.firstTurn) ?? []), f]);
+    }
+    const nodes: ChangesNode[] = [];
+    for (const [n, fs] of [...byTurn.entries()].toSorted(([a], [b]) => a - b)) {
+      const t = turns.get(n);
+      const prompt = (t?.prompt ?? '').replace(/\s+/g, ' ').trim();
+      const tip = new vscode.MarkdownString();
+      tip.appendMarkdown(
+        `**Turn ${n}**${t?.durationMs ? ` · ${fmtDuration(t.durationMs)}` : ''}\n\n`,
+      );
+      if (prompt) tip.appendMarkdown(`**You:** ${escapeMd(truncate(prompt, 600))}\n\n`);
+      if (t?.summary) tip.appendMarkdown(`**Claude:** ${escapeMd(truncate(t.summary, 1200))}`);
+      nodes.push({
+        kind: 'group',
+        id: `turn:${n}`,
+        label: `T${n}${prompt ? ` "${truncate(prompt, 60)}"` : ''}`,
+        description: `${t?.durationMs ? `${fmtDuration(t.durationMs)} · ` : ''}${countLabel(fs)}`,
+        tooltip: tip,
+        files: fs,
+        collapsed: false,
+        icon: 'comment',
+      });
+    }
+    for (const [cmd, fs] of formatting) {
+      nodes.push({
+        kind: 'group',
+        id: `fmt:${cmd}`,
+        label: `Formatting · Bash: ${truncate(cmd, 50)}`,
+        description: countLabel(fs),
+        files: fs,
+        collapsed: true,
+        icon: 'symbol-color',
+      });
+    }
+    if (generated.length) {
+      nodes.push({
+        kind: 'group',
+        id: 'generated',
+        label: 'Generated / lockfiles',
+        description: countLabel(generated),
+        files: generated,
+        collapsed: true,
+        icon: 'gear',
+      });
+    }
+    if (outside.length) {
+      nodes.push({
+        kind: 'group',
+        id: 'outside',
+        label: 'Outside workspace',
+        description: countLabel(outside),
+        files: outside,
+        collapsed: false,
+        icon: 'link-external',
+      });
+    }
+    return nodes;
+  }
+
+  getTreeItem(node: ChangesNode): vscode.TreeItem {
+    if (node.kind === 'group') {
+      const item = new vscode.TreeItem(
+        node.label,
+        node.collapsed
+          ? vscode.TreeItemCollapsibleState.Collapsed
+          : vscode.TreeItemCollapsibleState.Expanded,
+      );
+      item.id = node.id;
+      item.description = node.description;
+      item.tooltip = node.tooltip;
+      item.iconPath = node.icon ? new vscode.ThemeIcon(node.icon) : undefined;
+      item.contextValue = node.files.some((f) => this.model.isPending(f))
+        ? 'group-pending'
+        : 'group';
+      return item;
+    }
+    const f = node.file;
+    const item = new vscode.TreeItem(f.uri, vscode.TreeItemCollapsibleState.None);
+    item.id = `${node.parent ?? ''}|${f.entry.path}`;
+    item.label = path.basename(f.entry.path);
+    const dir = isOutsideWorkspace(f.entry.path)
+      ? path.dirname(f.entry.path)
+      : path.posix.dirname(f.entry.path);
+    const counts = f.content ? f.content : `+${f.totals.added} −${f.totals.removed}`;
+    const pending = this.model.isPending(f);
+    item.description = `${counts}  ${dir === '.' ? '' : truncate(dir, 40)}${pending ? '' : '  ✓'}`;
+    item.tooltip = fileTooltip(f, pending);
+    item.contextValue = ['file', pending ? 'pending' : 'reviewed', f.restorable ? 'restorable' : '']
+      .filter(Boolean)
+      .join('-');
+    item.command = {
+      command: 'chatdiff.openFile',
+      title: 'Open changes',
+      arguments: [f.uri.toString()],
+    };
+    return item;
+  }
+
+  getParent(node: ChangesNode): ChangesNode | undefined {
+    if (node.kind !== 'file' || !node.parent) return undefined;
+    return this.getChildren().find((n) => n.kind === 'group' && n.id === node.parent);
+  }
+
+  dispose(): void {
+    this.sub.dispose();
+    this.view.dispose();
+    this.emitter.dispose();
+  }
+}
+
+function countLabel(files: FileState[]): string {
+  return `${files.length} file${files.length === 1 ? '' : 's'}`;
+}
+
+function escapeMd(s: string): string {
+  return s.replace(/[\\`*_[\]<>]/g, '\\$&');
+}
+
+function fileTooltip(f: FileState, pending: boolean): vscode.MarkdownString {
+  const md = new vscode.MarkdownString();
+  const name = f.entry.oldPath ? `${f.entry.oldPath} → ${f.entry.path}` : f.entry.path;
+  md.appendMarkdown(`**${escapeMd(name)}** · ${STATUS_WORD[f.status]}\n\n`);
+  if (f.content) md.appendMarkdown(`Content not stored (${f.content}).\n\n`);
+  else
+    md.appendMarkdown(
+      `+${f.totals.added} −${f.totals.removed} in this chat · ${pending ? `${f.pending.length} to review` : 'reviewed'}\n\n`,
+    );
+  md.appendMarkdown(
+    `Turns: ${f.entry.turns.map((t) => `T${t}`).join(', ')} · ${f.entry.changes.length} step${f.entry.changes.length === 1 ? '' : 's'}`,
+  );
+  const authors = f.entry.authors.map((a) => (a === 'claude-bash' ? 'Claude·Bash' : 'Claude·Edit'));
+  md.appendMarkdown(` · ${authors.join(', ')}`);
+  if (f.entry.agentTypes.length) md.appendMarkdown(` · subagent: ${f.entry.agentTypes.join(', ')}`);
+  if (f.hiddenMine)
+    md.appendMarkdown(
+      `\n\n${f.hiddenMine} change${f.hiddenMine === 1 ? '' : 's'} you made yourself (not listed).`,
+    );
+  const other = f.entry.drifts.find((d) => d.author === 'other-chat');
+  if (other) md.appendMarkdown('\n\n$(warning) Also changed by another chat.');
+  md.supportThemeIcons = true;
+  return md;
+}

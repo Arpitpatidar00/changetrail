@@ -1,0 +1,180 @@
+// Runs inside the VS Code extension host. Plain CommonJS, no test framework:
+// each test is an async function; the first failure rejects run().
+const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
+const { existsSync, readFileSync } = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
+const vscode = require('vscode');
+
+const root = process.env.CHATDIFF_IT_ROOT;
+const abs = (rel) => path.join(root, rel);
+const sha256 = (b) => createHash('sha256').update(b).digest('hex');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(fn, label, timeout = 15000) {
+  const start = Date.now();
+  for (;;) {
+    const v = await fn();
+    if (v) return v;
+    if (Date.now() - start > timeout)
+      throw new Error(`Timed out waiting for ${typeof label === 'function' ? label() : label}`);
+    await sleep(100);
+  }
+}
+
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+
+let api;
+const file = (rel) => api.model.fileForUri(vscode.Uri.file(abs(rel)));
+
+test('activates and loads the recorded chat', async () => {
+  const ext = vscode.extensions.all.find((e) => e.packageJSON.name === 'chatdiff');
+  assert.ok(ext, 'extension found');
+  api = await ext.activate();
+  await waitFor(() => api.model.active && api.model.fileStates().length === 4, 'chat files');
+  assert.equal(api.model.active.meta.title, 'Improve a.txt and tidy up');
+});
+
+test('lists exactly the chat files with correct status and totals', async () => {
+  const byPath = Object.fromEntries(api.model.fileStates().map((f) => [f.entry.path, f]));
+  assert.deepEqual(Object.keys(byPath).sort(), ['a.txt', 'gone.txt', 'new.txt', 'w.txt']);
+  assert.equal(byPath['a.txt'].status, 'M');
+  assert.equal(byPath['new.txt'].status, 'A');
+  assert.equal(byPath['gone.txt'].status, 'D');
+  assert.deepEqual(byPath['a.txt'].totals, { added: 3, removed: 2 });
+  assert.equal(byPath['a.txt'].pending.length, 2);
+  assert.ok(!byPath['unrelated.txt'], 'unrelated dirty file is not listed');
+  const t = api.model.totals();
+  assert.equal(t.toReview, 4);
+  assert.equal(api.changes.visibleFiles().length, 4);
+});
+
+test('shows CodeLens above every change plus a file lens', async () => {
+  const doc = await vscode.workspace.openTextDocument(abs('a.txt'));
+  await vscode.window.showTextDocument(doc);
+  const lenses = await waitFor(async () => {
+    const l = await vscode.commands.executeCommand('vscode.executeCodeLensProvider', doc.uri);
+    return l && l.length ? l : undefined;
+  }, 'lenses');
+  const titles = lenses.map((l) => l.command && l.command.title);
+  assert.equal(titles.filter((t) => t === '$(check) Accept').length, 2);
+  assert.equal(titles.filter((t) => t === '$(discard) Reject').length, 2);
+  assert.ok(titles.some((t) => t === 'Accept file'));
+  assert.ok(titles.some((t) => /2 changes from "Improve a\.txt/.test(t)));
+});
+
+test('accept change moves the review base, not the file', async () => {
+  const before = readFileSync(abs('a.txt'));
+  const f = file('a.txt');
+  const first = f.pending[0];
+  await vscode.commands.executeCommand(
+    'chatdiff.acceptChange',
+    f.uri.toString(),
+    first.id,
+    f.liveVersion,
+  );
+  await waitFor(() => file('a.txt').pending.length === 1, 'one pending left');
+  assert.equal(sha256(readFileSync(abs('a.txt'))), sha256(before), 'disk unchanged');
+  assert.deepEqual(file('a.txt').totals, { added: 3, removed: 2 }, 'chat totals unchanged');
+});
+
+test('reject change restores the original lines (undoable edit + save)', async () => {
+  const f = file('a.txt');
+  const ph = f.pending[0];
+  await vscode.commands.executeCommand(
+    'chatdiff.rejectChange',
+    f.uri.toString(),
+    ph.id,
+    f.liveVersion,
+  );
+  await waitFor(() => !readFileSync(abs('a.txt'), 'utf8').includes('extra'), 'reject saved');
+  const text = readFileSync(abs('a.txt'), 'utf8');
+  assert.ok(text.includes('line 25\nline 26'), 'original restored');
+  assert.ok(text.includes('LINE TWO'), 'accepted change kept');
+  await waitFor(() => file('a.txt') && file('a.txt').pending.length === 0, 'a.txt reviewed');
+  const review = JSON.parse(
+    readFileSync(
+      path.join(api.model.active.root.store.session('it-session-1').dir, 'review.json'),
+      'utf8',
+    ),
+  );
+  assert.equal(review.rejections.length, 1);
+  assert.equal(review.rejections[0].path, 'a.txt');
+});
+
+test('reject change keeps CRLF and the BOM', async () => {
+  const f = await waitFor(() => file('w.txt'), 'w.txt');
+  assert.equal(f.pending.length, 2);
+  await vscode.commands.executeCommand(
+    'chatdiff.rejectChange',
+    f.uri.toString(),
+    f.pending[1].id,
+    f.liveVersion,
+  );
+  await waitFor(() => readFileSync(abs('w.txt'), 'utf8').includes('nine'), 'w.txt saved');
+  const bytes = readFileSync(abs('w.txt'));
+  assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'BOM kept');
+  assert.equal(
+    bytes.subarray(3).toString(),
+    'ONE\r\ntwo\r\nthree\r\nfour\r\nfive\r\nsix\r\nseven\r\neight\r\nnine\r\nten\r\n',
+  );
+});
+
+test('reject file restores exact bytes (modified, deleted, created)', async () => {
+  const original = Buffer.concat([
+    Buffer.from([0xef, 0xbb, 0xbf]),
+    Buffer.from('one\r\ntwo\r\nthree\r\nfour\r\nfive\r\nsix\r\nseven\r\neight\r\nnine\r\nten\r\n'),
+  ]);
+  assert.equal(await api.review.rejectFile(file('w.txt'), true), true);
+  assert.equal(sha256(readFileSync(abs('w.txt'))), sha256(original));
+
+  assert.equal(await api.review.rejectFile(file('gone.txt'), true), true);
+  assert.equal(readFileSync(abs('gone.txt'), 'utf8'), 'delete me\n');
+
+  assert.equal(await api.review.rejectFile(file('new.txt'), true), true);
+  assert.equal(existsSync(abs('new.txt')), false);
+
+  await waitFor(
+    () => api.model.fileStates().length === 1,
+    () => `only a.txt left (have: ${api.model.fileStates().map((f) => f.entry.path)})`,
+  );
+  assert.equal(api.model.fileStates()[0].entry.path, 'a.txt');
+});
+
+test('stage accepted changes puts only the chat file, as accepted, in the index', async () => {
+  const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout;
+  assert.equal(git('diff', '--cached', '--name-only').trim(), '', 'index clean before');
+  await vscode.commands.executeCommand('chatdiff.stageChat', 'accepted');
+  assert.equal(git('diff', '--cached', '--name-only').trim(), 'a.txt');
+  const staged = git('show', ':a.txt');
+  assert.ok(staged.includes('LINE TWO'), 'accepted change staged');
+  assert.ok(!staged.includes('extra'), 'rejected change not staged');
+  assert.ok(git('status', '--porcelain').includes('?? unrelated.txt'), 'unrelated file untouched');
+});
+
+test('review state survives a reload of the model', async () => {
+  await api.model.refresh();
+  const f = file('a.txt');
+  assert.ok(f, 'a.txt still listed');
+  assert.equal(f.pending.length, 0, 'still reviewed after reload');
+});
+
+async function run() {
+  const failures = [];
+  for (const t of tests) {
+    const start = Date.now();
+    try {
+      await t.fn();
+      console.log(`  ✓ ${t.name} (${Date.now() - start} ms)`);
+    } catch (err) {
+      console.error(`  ✗ ${t.name}\n    ${err && err.stack ? err.stack : err}`);
+      failures.push(t.name);
+      break; // Later tests depend on earlier state.
+    }
+  }
+  if (failures.length) throw new Error(`${failures.length} integration test(s) failed`);
+}
+
+module.exports = { run };

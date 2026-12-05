@@ -1,0 +1,7 @@
+dist
+node_modules
+plugin/dist
+fixtures
+docs/PLAN.md
+pnpm-lock.yaml
+*.vsix
