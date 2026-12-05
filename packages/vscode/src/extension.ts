@@ -14,6 +14,7 @@ import { ChatScm } from './scm/chatScm';
 import { registerCommands } from './commands';
 import { recorderConfig, settings } from './util/settings';
 import { log } from './util/log';
+import { repairRecorderInstall } from './setup/install';
 
 /** Returned from activate() for integration tests. */
 export interface ChatDiffApi {
@@ -66,6 +67,14 @@ export function activate(ctx: vscode.ExtensionContext): ChatDiffApi {
   );
   registerCommands({ ctx, model, review, workspaces, changes, scm, syncConfig });
   syncConfig();
+  // Off the activation path: file IO on ~/.claude, never fatal.
+  setTimeout(() => {
+    try {
+      repairRecorderInstall(ctx);
+    } catch (err) {
+      log.error('Could not check the recorder install', err);
+    }
+  }, 0);
   log.info(
     `ChatDiff activated in ${(performance.now() - t0).toFixed(0)} ms (${workspaces.all().length} root(s))`,
   );

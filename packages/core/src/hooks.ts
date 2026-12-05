@@ -1,3 +1,15 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+/**
+ * The bundled recorder's file name. `.cjs`, never `.js`: Node decides a `.js`
+ * file's module type from the nearest package.json, so a `"type": "module"`
+ * one above it (in ~, say) would load the CommonJS bundle as ESM and crash
+ * every hook before it could log anything.
+ */
+export const RECORDER_FILE = 'recorder.cjs';
+
 /** Tools whose edits the recorder captures. */
 export const RECORDED_TOOLS = 'Edit|MultiEdit|Write|NotebookEdit|Bash|PowerShell';
 
@@ -36,11 +48,66 @@ export function recorderHooks(command: string, script: string): HookConfig {
   };
 }
 
-const MARK = 'recorder.js';
+/** Current and older recorder file names, so re-registering replaces old entries. */
+const MARK = /recorder\.c?js/;
 
 function isOurs(h: unknown): boolean {
   const s = JSON.stringify(h ?? {});
-  return s.includes(MARK) && (s.includes('chatdiff') || s.includes('.chatdiff'));
+  return MARK.test(s) && s.includes('chatdiff');
+}
+
+export interface RecorderEntry {
+  command: string;
+  script: string;
+}
+
+/** The distinct `command script` pairs of the recorder's hooks in a settings.json `hooks` object. */
+export function recorderEntries(hooks: unknown): RecorderEntry[] {
+  const seen = new Map<string, RecorderEntry>();
+  for (const ms of Object.values((hooks ?? {}) as HookConfig)) {
+    if (!Array.isArray(ms)) continue;
+    for (const h of ms.flatMap((m) => m.hooks ?? [])) {
+      if (!isOurs(h)) continue;
+      const script = h.args?.find((a) => MARK.test(a)) ?? '';
+      seen.set(`${h.command}\0${script}`, { command: h.command, script });
+    }
+  }
+  return [...seen.values()];
+}
+
+/** Recorder scripts of the installed ChatDiff plugin(s), from Claude Code's plugin registry. */
+export function pluginRecorderScripts(claudeDir: string): string[] {
+  try {
+    const reg = JSON.parse(
+      readFileSync(path.join(claudeDir, 'plugins', 'installed_plugins.json'), 'utf8'),
+    ) as { plugins?: Record<string, Array<{ installPath?: string }>> };
+    return Object.entries(reg.plugins ?? {})
+      .filter(([k]) => k.startsWith('chatdiff@'))
+      .flatMap(([, installs]) => installs.map((i) => i.installPath ?? ''))
+      .filter(Boolean)
+      .map(
+        (dir) =>
+          [RECORDER_FILE, 'recorder.js']
+            .map((f) => path.join(dir, 'dist', f))
+            .find((f) => existsSync(f)) ?? path.join(dir, 'dist', RECORDER_FILE),
+      );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Runs the recorder the way a hook would (`--selftest`), so a recorder that
+ * cannot even load shows up here instead of failing silently in every chat.
+ * Returns undefined when it works, else what went wrong.
+ */
+export function selfTestRecorder(command: string, script: string): string | undefined {
+  if (!existsSync(script)) return `missing: ${script}`;
+  const r = spawnSync(command, [script, '--selftest'], { encoding: 'utf8', timeout: 10_000 });
+  if (r.error) return r.error.message;
+  if (r.status === 0 && r.stdout.trim() === 'ok') return undefined;
+  const err = (r.stderr || r.stdout || `exit ${String(r.status)}`).trim().split('\n');
+  return err.find((l) => /Error/.test(l))?.trim() ?? err[0];
 }
 
 /** Adds the recorder to a settings.json `hooks` object; idempotent. */

@@ -8,7 +8,10 @@ import {
   exportMarkdown,
   gitToplevel,
   hasRecorderHooks,
+  pluginRecorderScripts,
+  recorderEntries,
   safeRealpath,
+  selfTestRecorder,
   sessionTitle,
   storeHome,
   summarizeSession,
@@ -17,6 +20,7 @@ import {
   unifiedPatch,
   WorkspaceStore,
   type FileDiff,
+  type RecorderEntry,
   type SessionView,
 } from '@chatdiff/core';
 
@@ -279,6 +283,16 @@ function doctor(io: CliIo, ws: WorkspaceStore, root: string, c: Colors): number 
       `Recorder registered ${reg.length} times (${reg.join(', ')}); events are deduplicated but one is enough`,
     );
   else ok(`Recorder registered via ${reg[0]}`);
+  for (const { command, script } of registeredRecorders(io.env)) {
+    const err = selfTestRecorder(command, script);
+    if (!err) ok(`Recorder runs: ${script}`);
+    else {
+      warn(
+        `Recorder fails to run (${script}): ${err}\n    → reinstall it ("ChatDiff: Install recorder")`,
+      );
+      problems++;
+    }
+  }
 
   const home = storeHome(io.env);
   try {
@@ -303,6 +317,23 @@ function doctor(io: CliIo, ws: WorkspaceStore, root: string, c: Colors): number 
     }
   }
   return problems ? 1 : 0;
+}
+
+/** Every recorder Claude Code would run: settings.json hooks and installed plugins. */
+function registeredRecorders(env: NodeJS.ProcessEnv): RecorderEntry[] {
+  const claudeDir = env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude');
+  let hooks: unknown;
+  try {
+    hooks = (
+      JSON.parse(readFileSync(path.join(claudeDir, 'settings.json'), 'utf8')) as { hooks?: unknown }
+    ).hooks;
+  } catch {
+    hooks = undefined;
+  }
+  return [
+    ...recorderEntries(hooks),
+    ...pluginRecorderScripts(claudeDir).map((script) => ({ command: 'node', script })),
+  ];
 }
 
 /** Where the recorder is registered: plugin (enabled) and/or settings hooks. */

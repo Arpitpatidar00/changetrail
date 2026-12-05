@@ -10,7 +10,7 @@ import { runTests } from '@vscode/test-electron';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const extensionDevelopmentPath = path.resolve(here, '..');
-const recorder = path.resolve(here, '../../../plugin/dist/recorder.js');
+const recorder = path.resolve(here, '../../../plugin/dist/recorder.cjs');
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'chatdiff-it-root-')));
 const home = mkdtempSync(path.join(tmpdir(), 'chatdiff-it-home-'));
 const userData = mkdtempSync(path.join(tmpdir(), 'chatdiff-it-user-'));
@@ -205,6 +205,33 @@ export function formatPrice(n: number): string {
   });
 }
 
+// An install from before the .cjs rename, under a "type": "module" package.json
+// (as in a home folder): the extension must move it to a recorder that loads.
+const claudeDir = mkdtempSync(path.join(tmpdir(), 'chatdiff-it-claude-'));
+writeFileSync(path.join(home, 'package.json'), '{"type":"module"}\n');
+writeFileSync(path.join(home, 'recorder.js'), 'require("node:fs");\n');
+writeFileSync(
+  path.join(claudeDir, 'settings.json'),
+  JSON.stringify({
+    theme: 'dark',
+    hooks: {
+      PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'lint.sh' }] }],
+      Stop: [
+        {
+          hooks: [
+            {
+              type: 'command',
+              command: process.execPath,
+              args: [path.join(home, 'recorder.js')],
+              timeout: 10,
+            },
+          ],
+        },
+      ],
+    },
+  }),
+);
+
 try {
   await runTests({
     // VSCODE_EXECUTABLE runs the suite in a fork (Antigravity, Cursor) instead of downloading VS Code.
@@ -222,6 +249,7 @@ try {
     ],
     extensionTestsEnv: {
       CHATDIFF_HOME: home,
+      CLAUDE_CONFIG_DIR: claudeDir,
       CHATDIFF_IT_ROOT: root,
       DEMO_FILE: process.env.DEMO_FILE ?? '',
       DEMO_HOLD_MS: process.env.DEMO_HOLD_MS ?? '',
@@ -232,5 +260,5 @@ try {
   console.error('Integration tests failed', err);
   process.exitCode = 1;
 } finally {
-  for (const d of [root, home, userData]) rmSync(d, { recursive: true, force: true });
+  for (const d of [root, home, userData, claudeDir]) rmSync(d, { recursive: true, force: true });
 }

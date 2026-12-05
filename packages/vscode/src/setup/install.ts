@@ -1,9 +1,11 @@
-import { copyFileSync, existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import {
   ensureDir,
   mergeRecorderHooks,
+  RECORDER_FILE,
+  recorderEntries,
   recorderHooks,
   removeRecorderHooks,
   storeHome,
@@ -18,7 +20,48 @@ const DEFAULT_MARKETPLACE = 'Arpitpatidar00/chatdiff';
 
 /** Stable location for the recorder used by the settings.json fallback. */
 export function installedRecorderPath(): string {
-  return path.join(path.dirname(storeHome()), 'recorder.js');
+  return path.join(path.dirname(storeHome()), RECORDER_FILE);
+}
+
+/** Writes the extension's bundled recorder to the stable location; true if it changed. */
+function copyRecorder(ctx: vscode.ExtensionContext): boolean {
+  const target = installedRecorderPath();
+  const next = readFileSync(vscode.Uri.joinPath(ctx.extensionUri, 'dist', RECORDER_FILE).fsPath);
+  if (existsSync(target) && readFileSync(target).equals(next)) return false;
+  ensureDir(path.dirname(target));
+  // Atomic: a hook may be starting the recorder right now.
+  writeFileAtomic(target, next);
+  return true;
+}
+
+/**
+ * Keeps a settings.json registration working across extension updates:
+ * refreshes the installed recorder and moves hooks that still point at an
+ * older script (recorder.js, which a `"type": "module"` package.json above it
+ * breaks) to the current one. Touches only the recorder's own entries.
+ */
+export function repairRecorderInstall(ctx: vscode.ExtensionContext): void {
+  const file = claudeSettingsFile();
+  let settings: { hooks?: unknown };
+  try {
+    settings = JSON.parse(readFileSync(file, 'utf8')) as { hooks?: unknown };
+  } catch {
+    return;
+  }
+  const entries = recorderEntries(settings.hooks);
+  const target = installedRecorderPath();
+  // Only an install made by "Install recorder" (a copy under ~/.chatdiff) is ours to maintain.
+  const ours = entries.filter((e) => path.dirname(e.script) === path.dirname(target));
+  if (ours.length === 0) return;
+  if (copyRecorder(ctx)) log.info(`Updated ${target}`);
+  if (ours.every((e) => e.script === target)) return;
+  const node = ours[0]!.command;
+  void editSettings(
+    (hooks) => mergeRecorderHooks(hooks, recorderHooks(node, target)),
+    'ChatDiff updated its Claude Code hooks. Start a new Claude Code chat to record it.',
+  ).then(() => {
+    for (const e of ours) if (e.script !== target) rmSync(e.script, { force: true });
+  });
 }
 
 export async function installRecorder(ctx: vscode.ExtensionContext): Promise<void> {
@@ -121,8 +164,7 @@ async function installIntoSettings(ctx: vscode.ExtensionContext): Promise<void> 
     'Register hooks',
   );
   if (!ok) return;
-  ensureDir(path.dirname(target));
-  copyFileSync(vscode.Uri.joinPath(ctx.extensionUri, 'dist', 'recorder.js').fsPath, target);
+  copyRecorder(ctx);
   await editSettings(
     (hooks) => mergeRecorderHooks(hooks, recorderHooks(node, target)),
     'ChatDiff recorder registered. Start a new Claude Code chat (or /hooks to reload) to record it.',

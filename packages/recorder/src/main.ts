@@ -46,6 +46,11 @@ function spawnWarmup(root: string): void {
 }
 
 async function main(): Promise<void> {
+  // Used by Doctor: proves the bundle loads and runs under this node.
+  if (process.argv[2] === '--selftest') {
+    process.stdout.write('ok\n');
+    return;
+  }
   if (process.argv[2] === '--warmup' && process.argv[3]) {
     warmup(process.argv[3], process.env);
     return;

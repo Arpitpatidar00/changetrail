@@ -37,6 +37,25 @@ test('activates and loads the recorded chat', async () => {
   assert.equal(api.model.active.meta.title, 'Improve a.txt and tidy up');
 });
 
+test('moves an old recorder.js install to a recorder.cjs that loads', async () => {
+  const settingsFile = path.join(process.env.CLAUDE_CONFIG_DIR, 'settings.json');
+  const target = path.join(process.env.CHATDIFF_HOME, 'recorder.cjs');
+  const settings = await waitFor(() => {
+    const s = JSON.parse(readFileSync(settingsFile, 'utf8'));
+    return JSON.stringify(s.hooks).includes('recorder.cjs') ? s : undefined;
+  }, 'settings.json hooks moved to recorder.cjs');
+  assert.equal(settings.theme, 'dark', 'other settings kept');
+  assert.equal(settings.hooks.PreToolUse[0].hooks[0].command, 'lint.sh', 'other hooks kept');
+  assert.ok(!JSON.stringify(settings.hooks).includes('recorder.js"'), 'old entries replaced');
+  await waitFor(
+    () => !existsSync(path.join(process.env.CHATDIFF_HOME, 'recorder.js')),
+    'old copy removed',
+  );
+  const command = settings.hooks.Stop[0].hooks[0].command;
+  const r = spawnSync(command, [target, '--selftest'], { encoding: 'utf8' });
+  assert.equal(r.stdout.trim(), 'ok', `recorder loads under "type": "module": ${r.stderr}`);
+});
+
 test('lists exactly the chat files with correct status and totals', async () => {
   const byPath = Object.fromEntries(api.model.fileStates().map((f) => [f.entry.path, f]));
   assert.deepEqual(Object.keys(byPath).sort(), ['a.txt', 'gone.txt', 'new.txt', 'w.txt']);

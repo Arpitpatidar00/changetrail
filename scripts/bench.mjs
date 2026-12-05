@@ -11,7 +11,7 @@ const root = path.resolve(process.argv[2] ?? process.cwd());
 const runs = Number(process.argv[3] ?? 20);
 const recorder = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../plugin/dist/recorder.js',
+  '../plugin/dist/recorder.cjs',
 );
 
 function hook(home, payload) {

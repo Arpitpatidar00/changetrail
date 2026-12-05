@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.js"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.cjs"],
             "timeout": 10
           }
         ]
@@ -19,7 +19,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.js"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.cjs"],
             "timeout": 10
           }
         ]
@@ -32,7 +32,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.js"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.cjs"],
             "timeout": 30
           }
         ]
@@ -45,7 +45,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.js"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.cjs"],
             "timeout": 30
           }
         ]
@@ -58,7 +58,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.js"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.cjs"],
             "timeout": 30
           }
         ]
@@ -70,7 +70,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.js"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.cjs"],
             "timeout": 10
           }
         ]
@@ -82,7 +82,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.js"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.cjs"],
             "timeout": 10
           }
         ]
@@ -94,7 +94,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.js"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.cjs"],
             "timeout": 10
           }
         ]
@@ -106,7 +106,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.js"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/dist/recorder.cjs"],
             "timeout": 2
           }
         ]

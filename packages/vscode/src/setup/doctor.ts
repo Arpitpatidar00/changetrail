@@ -1,9 +1,23 @@
 import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import * as vscode from 'vscode';
-import { sessionTitle, storeHome } from '@chatdiff/core';
+import {
+  pluginRecorderScripts,
+  recorderEntries,
+  selfTestRecorder,
+  sessionTitle,
+  storeHome,
+} from '@chatdiff/core';
 import type { Workspaces } from '../store/workspaces';
-import { claudeVersion, findNode, gitVersion, nodeVersion, registrations } from './environment';
+import {
+  claudeDir,
+  claudeSettingsFile,
+  claudeVersion,
+  findNode,
+  gitVersion,
+  nodeVersion,
+  registrations,
+} from './environment';
 import { log } from '../util/log';
 import { relTime } from '../util/format';
 
@@ -73,6 +87,8 @@ async function collect(workspaces: Workspaces): Promise<Check[]> {
       label: 'Recorder not registered',
       fix: 'Run "ChatDiff: Install recorder". If you installed the plugin, check /plugin and /hooks in Claude Code.',
     });
+
+  checks.push(...recorderRuns(node));
 
   if (node) {
     const v = await nodeVersion(node);
@@ -144,6 +160,32 @@ async function collect(workspaces: Workspaces): Promise<Check[]> {
     }
   }
   return checks;
+}
+
+/** Runs every registered recorder the way Claude Code would; catches one that cannot load. */
+function recorderRuns(node: string | undefined): Check[] {
+  let hooks: unknown;
+  try {
+    hooks = (JSON.parse(readFileSync(claudeSettingsFile(), 'utf8')) as { hooks?: unknown }).hooks;
+  } catch {
+    hooks = undefined;
+  }
+  const runs = [
+    ...recorderEntries(hooks),
+    ...(node
+      ? pluginRecorderScripts(claudeDir()).map((script) => ({ command: node, script }))
+      : []),
+  ];
+  return runs.map(({ command, script }) => {
+    const err = selfTestRecorder(command, script);
+    return err
+      ? {
+          ok: false,
+          label: `Recorder fails to run (${script}): ${err}`,
+          fix: 'Run "ChatDiff: Install recorder" again to reinstall it.',
+        }
+      : { ok: true, label: `Recorder runs: ${script}` };
+  });
 }
 
 function safeConfig(file: string): string {

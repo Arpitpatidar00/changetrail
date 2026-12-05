@@ -16,7 +16,7 @@ See [`packages/vscode/README.md`](packages/vscode/README.md) for the user guide,
 
 ```bash
 pnpm install
-pnpm build                                   # plugin/dist/recorder.js, CLI, extension
+pnpm build                                   # plugin/dist/recorder.cjs, CLI, extension
 
 # 1. Record: load the plugin for one Claude Code session…
 claude --plugin-dir ./plugin
@@ -30,17 +30,17 @@ node packages/cli/dist/chatdiff.cjs log
 
 # 3. Review in VS Code
 pnpm package:vsix
-code --install-extension dist/chatdiff-0.1.0.vsix
+code --install-extension dist/chatdiff-0.1.1.vsix
 ```
 
 ## Layout
 
 ```
 packages/core       store, schema, lock, shadow git, diff/hunks, provenance, patch, staging
-packages/recorder   hook entry → bundled plugin/dist/recorder.js (zero runtime deps)
+packages/recorder   hook entry → bundled plugin/dist/recorder.cjs (zero runtime deps)
 packages/cli        chatdiff sessions|files|diff|log|export|doctor
 packages/vscode     the extension (views, editor review, SCM, walkthrough, setup)
-plugin/             .claude-plugin/plugin.json · hooks/hooks.json · dist/recorder.js
+plugin/             .claude-plugin/plugin.json · hooks/hooks.json · dist/recorder.cjs
 .claude-plugin/     marketplace.json (enables /plugin marketplace add)
 fixtures/           real hook payloads per Claude Code version (redacted)
 scripts/            build.mjs (esbuild) · bench.mjs (hook latency on a real repo)

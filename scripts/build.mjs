@@ -21,7 +21,7 @@ const common = {
 const recorder = {
   ...common,
   entryPoints: [r('packages/recorder/src/main.ts')],
-  outfile: r('plugin/dist/recorder.js'),
+  outfile: r('plugin/dist/recorder.cjs'), // .cjs: see RECORDER_FILE in core/hooks.ts
   format: 'cjs',
   minify: true,
   banner: { js: '#!/usr/bin/env node' },
@@ -53,5 +53,5 @@ if (watch) {
   chmodSync(cli.outfile, 0o755);
   // The extension ships its own copy of the recorder for "Install recorder".
   mkdirSync(r('packages/vscode/dist'), { recursive: true });
-  copyFileSync(recorder.outfile, r('packages/vscode/dist/recorder.js'));
+  copyFileSync(recorder.outfile, r('packages/vscode/dist/recorder.cjs'));
 }
