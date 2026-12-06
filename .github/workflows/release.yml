@@ -1,0 +1,36 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: macos-latest
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck && pnpm lint && pnpm test
+      - run: pnpm test:integration
+      - run: pnpm package:vsix
+      # The GitHub Release always ships the VSIX; the stores are published only when their token is set.
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.vsix
+          generate_release_notes: true
+      - name: Publish to the VS Code Marketplace
+        if: env.VSCE_PAT != ''
+        run: cd packages/vscode && node_modules/.bin/vsce publish --no-dependencies --packagePath ../../dist/changetrail-${GITHUB_REF_NAME#v}.vsix
+      - name: Publish to Open VSX (Antigravity, Cursor, VSCodium)
+        if: env.OVSX_PAT != ''
+        run: npx --yes ovsx publish dist/changetrail-${GITHUB_REF_NAME#v}.vsix
