@@ -15,7 +15,7 @@ const common = {
   sourcemap: false,
   legalComments: 'none',
   logLevel: 'info',
-  alias: { '@chatdiff/core': r('packages/core/src/index.ts') },
+  alias: { '@changetrail/core': r('packages/core/src/index.ts') },
 };
 
 const recorder = {
@@ -29,7 +29,7 @@ const recorder = {
 const cli = {
   ...common,
   entryPoints: [r('packages/cli/src/main.ts')],
-  outfile: r('packages/cli/dist/chatdiff.cjs'),
+  outfile: r('packages/cli/dist/changetrail.cjs'),
   format: 'cjs',
   banner: { js: '#!/usr/bin/env node' },
 };

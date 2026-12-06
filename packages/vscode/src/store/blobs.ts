@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { cleanGitEnv, type Blob, type ShadowGit } from '@chatdiff/core';
+import { cleanGitEnv, type Blob, type ShadowGit } from '@changetrail/core';
 
 interface Request {
   sha: string;

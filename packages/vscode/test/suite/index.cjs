@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const vscode = require('vscode');
 
-const root = process.env.CHATDIFF_IT_ROOT;
+const root = process.env.CHANGETRAIL_IT_ROOT;
 const abs = (rel) => path.join(root, rel);
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -30,7 +30,7 @@ let api;
 const file = (rel) => api.model.fileForUri(vscode.Uri.file(abs(rel)));
 
 test('activates and loads the recorded chat', async () => {
-  const ext = vscode.extensions.all.find((e) => e.packageJSON.name === 'chatdiff');
+  const ext = vscode.extensions.all.find((e) => e.packageJSON.name === 'changetrail');
   assert.ok(ext, 'extension found');
   api = await ext.activate();
   await waitFor(() => api.model.active && api.model.fileStates().length === 4, 'chat files');
@@ -39,7 +39,7 @@ test('activates and loads the recorded chat', async () => {
 
 test('moves an old recorder.js install to a recorder.cjs that loads', async () => {
   const settingsFile = path.join(process.env.CLAUDE_CONFIG_DIR, 'settings.json');
-  const target = path.join(process.env.CHATDIFF_HOME, 'recorder.cjs');
+  const target = path.join(process.env.CHANGETRAIL_HOME, 'recorder.cjs');
   const settings = await waitFor(() => {
     const s = JSON.parse(readFileSync(settingsFile, 'utf8'));
     return JSON.stringify(s.hooks).includes('recorder.cjs') ? s : undefined;
@@ -48,7 +48,7 @@ test('moves an old recorder.js install to a recorder.cjs that loads', async () =
   assert.equal(settings.hooks.PreToolUse[0].hooks[0].command, 'lint.sh', 'other hooks kept');
   assert.ok(!JSON.stringify(settings.hooks).includes('recorder.js"'), 'old entries replaced');
   await waitFor(
-    () => !existsSync(path.join(process.env.CHATDIFF_HOME, 'recorder.js')),
+    () => !existsSync(path.join(process.env.CHANGETRAIL_HOME, 'recorder.js')),
     'old copy removed',
   );
   const command = settings.hooks.Stop[0].hooks[0].command;
@@ -58,7 +58,7 @@ test('moves an old recorder.js install to a recorder.cjs that loads', async () =
 
 test('clicking the newest chat follows it and shows its review card', async () => {
   const id = api.model.active.meta.sessionId;
-  await vscode.commands.executeCommand('chatdiff.selectChat', id, true);
+  await vscode.commands.executeCommand('changetrail.selectChat', id, true);
   assert.equal(api.model.pinnedId, undefined, 'newest chat is followed, not pinned');
   assert.equal(api.model.active.meta.sessionId, id);
   assert.equal(api.reviewCard.snapshot().files, 4);
@@ -113,13 +113,13 @@ test('review card lists the chat files with their line counts', async () => {
 });
 
 test('opening a file shows the inline diff with the cursor on its first change', async () => {
-  await vscode.commands.executeCommand('chatdiff.openFile', file('a.txt').uri.toString());
+  await vscode.commands.executeCommand('changetrail.openFile', file('a.txt').uri.toString());
   const tab = await waitFor(() => {
     const t = vscode.window.tabGroups.activeTabGroup.activeTab;
     return t && t.input instanceof vscode.TabInputTextDiff ? t : undefined;
   }, 'diff tab');
   assert.equal(tab.label, 'a.txt (chat changes)');
-  assert.equal(tab.input.original.scheme, 'chatdiff-base');
+  assert.equal(tab.input.original.scheme, 'changetrail-base');
   assert.equal(tab.input.modified.fsPath, abs('a.txt'));
   const ed = vscode.window.activeTextEditor;
   assert.equal(ed.document.uri.fsPath, abs('a.txt'));
@@ -132,7 +132,7 @@ test('accept change moves the review base, not the file', async () => {
   const f = file('a.txt');
   const first = f.pending[0];
   await vscode.commands.executeCommand(
-    'chatdiff.acceptChange',
+    'changetrail.acceptChange',
     f.uri.toString(),
     first.id,
     f.liveVersion,
@@ -146,7 +146,7 @@ test('reject change restores the original lines (undoable edit + save)', async (
   const f = file('a.txt');
   const ph = f.pending[0];
   await vscode.commands.executeCommand(
-    'chatdiff.rejectChange',
+    'changetrail.rejectChange',
     f.uri.toString(),
     ph.id,
     f.liveVersion,
@@ -170,7 +170,7 @@ test('reject change keeps CRLF and the BOM', async () => {
   const f = await waitFor(() => file('w.txt'), 'w.txt');
   assert.equal(f.pending.length, 2);
   await vscode.commands.executeCommand(
-    'chatdiff.rejectChange',
+    'changetrail.rejectChange',
     f.uri.toString(),
     f.pending[1].id,
     f.liveVersion,
@@ -208,7 +208,7 @@ test('reject file restores exact bytes (modified, deleted, created)', async () =
 test('stage accepted changes puts only the chat file, as accepted, in the index', async () => {
   const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout;
   assert.equal(git('diff', '--cached', '--name-only').trim(), '', 'index clean before');
-  await vscode.commands.executeCommand('chatdiff.stageChat', 'accepted');
+  await vscode.commands.executeCommand('changetrail.stageChat', 'accepted');
   assert.equal(git('diff', '--cached', '--name-only').trim(), 'a.txt');
   const staged = git('show', ':a.txt');
   assert.ok(staged.includes('LINE TWO'), 'accepted change staged');

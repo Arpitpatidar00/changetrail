@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- **ChatDiff is now ChangeTrail.** New extension ID `changetrail.changetrail`, commands and settings `changetrail.*`, CLI `changetrail`, Claude Code plugin `changetrail@changetrail`.
+- Upgrading keeps everything: recordings move from `~/.chatdiff` to `~/.changetrail` once, and hooks registered by **Install recorder** are moved to the new recorder on startup (settings.json is backed up first). Uninstall the old ChatDiff extension; settings named `chatdiff.*` need re-setting as `changetrail.*`.
+- First release on Open VSX (Antigravity, Cursor, VSCodium).
+
 ## 0.2.1
 
 - Clicking a chat in Sessions now shows its changes (opens the Review card, with a note when the chat changed no files). Clicking the newest chat keeps following new chats instead of pinning it.

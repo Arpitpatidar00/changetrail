@@ -12,9 +12,9 @@ let root: string;
 let ws: WorkspaceStore;
 
 beforeEach(() => {
-  home = mkdtempSync(path.join(tmpdir(), 'chatdiff-home-'));
-  root = mkdtempSync(path.join(tmpdir(), 'chatdiff-root-'));
-  ws = new WorkspaceStore(root, { CHATDIFF_HOME: home });
+  home = mkdtempSync(path.join(tmpdir(), 'changetrail-home-'));
+  root = mkdtempSync(path.join(tmpdir(), 'changetrail-root-'));
+  ws = new WorkspaceStore(root, { CHANGETRAIL_HOME: home });
   ws.init();
 });
 
@@ -127,7 +127,7 @@ describe('WorkspaceStore', () => {
     ws.collectGarbage();
     expect(ws.git.catFile(sha).toString()).toBe('precious\n');
     // Orphans survive only the grace period; they're not referenced.
-    expect(ws.git.listRefs('refs/chatdiff/')).toEqual(['refs/chatdiff/sessions/s1']);
+    expect(ws.git.listRefs('refs/changetrail/')).toEqual(['refs/changetrail/sessions/s1']);
     expect(orphan).toMatch(/^[0-9a-f]{40}$/);
   });
 });

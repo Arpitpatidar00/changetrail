@@ -176,13 +176,13 @@ export function emptyReview(): ReviewState {
 export class StoreVersionError extends Error {
   constructor(readonly found: unknown) {
     super(
-      `ChatDiff store version ${String(found)} is newer than this build understands. Update ChatDiff.`,
+      `ChangeTrail store version ${String(found)} is newer than this build understands. Update ChangeTrail.`,
     );
     this.name = 'StoreVersionError';
   }
 }
 
-/** Throws when a record was written by a newer ChatDiff. */
+/** Throws when a record was written by a newer ChangeTrail. */
 export function assertVersion(record: { v?: unknown } | null | undefined): void {
   if (record && typeof record.v === 'number' && record.v > STORE_VERSION) {
     throw new StoreVersionError(record.v);

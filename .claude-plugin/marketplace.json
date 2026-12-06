@@ -1,18 +1,18 @@
 {
-  "name": "chatdiff",
+  "name": "changetrail",
   "owner": {
     "name": "Arpit Patidar",
     "url": "https://github.com/Arpitpatidar00"
   },
   "metadata": {
-    "description": "ChatDiff: per-chat change review for Claude Code"
+    "description": "ChangeTrail: per-chat change review for Claude Code"
   },
   "plugins": [
     {
-      "name": "chatdiff",
+      "name": "changetrail",
       "source": "./plugin",
       "description": "Records what each Claude Code chat changes (Edit, Write, NotebookEdit, Bash) into a private local store.",
-      "version": "0.2.1"
+      "version": "0.3.0"
     }
   ]
 }

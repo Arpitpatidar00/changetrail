@@ -18,7 +18,7 @@ function hook(home, payload) {
   const t = performance.now();
   const r = spawnSync(process.execPath, [recorder], {
     input: JSON.stringify(payload),
-    env: { ...process.env, CHATDIFF_HOME: home, CLAUDE_PROJECT_DIR: root },
+    env: { ...process.env, CHANGETRAIL_HOME: home, CLAUDE_PROJECT_DIR: root },
   });
   if (r.status !== 0) throw new Error(r.stderr.toString());
   return performance.now() - t;
@@ -30,7 +30,7 @@ const fmt = (xs) =>
   `p50 ${pct(xs, 50).toFixed(0)} ms · p95 ${pct(xs, 95).toFixed(0)} ms · max ${Math.max(...xs).toFixed(0)} ms`;
 
 function bench(label, fsmonitor) {
-  const home = mkdtempSync(path.join(tmpdir(), 'chatdiff-bench-'));
+  const home = mkdtempSync(path.join(tmpdir(), 'changetrail-bench-'));
   try {
     const base = { session_id: 'bench', cwd: root, prompt_id: 'p' };
     hook(home, { ...base, hook_event_name: 'UserPromptSubmit', prompt: 'bench' });

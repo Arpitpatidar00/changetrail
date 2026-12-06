@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { migrateLegacyStore } from '@changetrail/core';
 import { ChatModel } from './model/chatModel';
 import { ReviewService } from './review/reviewService';
 import { Workspaces } from './store/workspaces';
@@ -18,7 +19,7 @@ import { log } from './util/log';
 import { repairRecorderInstall } from './setup/install';
 
 /** Returned from activate() for integration tests. */
-export interface ChatDiffApi {
+export interface ChangeTrailApi {
   model: ChatModel;
   workspaces: Workspaces;
   review: ReviewService;
@@ -26,8 +27,10 @@ export interface ChatDiffApi {
   reviewCard: ReviewView;
 }
 
-export function activate(ctx: vscode.ExtensionContext): ChatDiffApi {
+export function activate(ctx: vscode.ExtensionContext): ChangeTrailApi {
   const t0 = performance.now();
+  // Recordings from before the rename (~/.chatdiff/v1) move over once.
+  migrateLegacyStore();
   const workspaces = new Workspaces();
   const model = new ChatModel(workspaces);
   const review = new ReviewService(model);
@@ -55,7 +58,7 @@ export function activate(ctx: vscode.ExtensionContext): ChatDiffApi {
     scm,
     reviewCard,
     // Blobs never change, so their registration gets no onDidChange (an event
-    // for chatdiff-base URIs on it would only be logged and ignored).
+    // for changetrail-base URIs on it would only be logged and ignored).
     vscode.workspace.registerTextDocumentContentProvider(BLOB_SCHEME, {
       provideTextDocumentContent: (uri) => content.provideTextDocumentContent(uri),
     }),
@@ -69,7 +72,7 @@ export function activate(ctx: vscode.ExtensionContext): ChatDiffApi {
     new ChatFileDecorations(model),
     workspaces.onDidChange(syncConfig),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('chatdiff')) syncConfig();
+      if (e.affectsConfiguration('changetrail')) syncConfig();
     }),
     { dispose: () => log.dispose() },
   );
@@ -84,7 +87,7 @@ export function activate(ctx: vscode.ExtensionContext): ChatDiffApi {
     }
   }, 0);
   log.info(
-    `ChatDiff ${String(ctx.extension.packageJSON.version)} activated in ${(performance.now() - t0).toFixed(0)} ms (${workspaces.all().length} root(s))`,
+    `ChangeTrail ${String(ctx.extension.packageJSON.version)} activated in ${(performance.now() - t0).toFixed(0)} ms (${workspaces.all().length} root(s))`,
   );
   return { model, workspaces, review, changes, reviewCard };
 }

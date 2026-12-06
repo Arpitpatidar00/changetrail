@@ -1,6 +1,6 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
-import { isOutsideWorkspace, truncate, type TurnEntry } from '@chatdiff/core';
+import { isOutsideWorkspace, truncate, type TurnEntry } from '@changetrail/core';
 import type { ChatModel, FileState } from '../model/chatModel';
 import { settings } from '../util/settings';
 import { fmtDuration } from '../util/format';
@@ -36,11 +36,11 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
     private readonly model: ChatModel,
     private readonly state: vscode.Memento,
   ) {
-    this.filters = state.get<ChangesFilters>('chatdiff.filters', {
+    this.filters = state.get<ChangesFilters>('changetrail.filters', {
       toReviewOnly: false,
       claudeOnly: false,
     });
-    this.view = vscode.window.createTreeView('chatdiff.changes', {
+    this.view = vscode.window.createTreeView('changetrail.changes', {
       treeDataProvider: this,
       showCollapseAll: true,
       canSelectMany: true,
@@ -51,15 +51,15 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
 
   setFilters(next: Partial<ChangesFilters>): void {
     this.filters = { ...this.filters, ...next };
-    void this.state.update('chatdiff.filters', this.filters);
+    void this.state.update('changetrail.filters', this.filters);
     this.refresh();
   }
 
   refresh(): void {
     const t = this.model.totals();
     const active = this.model.active;
-    void vscode.commands.executeCommand('setContext', 'chatdiff.hasChanges', t.files > 0);
-    void vscode.commands.executeCommand('setContext', 'chatdiff.hasPending', t.toReview > 0);
+    void vscode.commands.executeCommand('setContext', 'changetrail.hasChanges', t.files > 0);
+    void vscode.commands.executeCommand('setContext', 'changetrail.hasPending', t.toReview > 0);
     this.view.badge = t.toReview
       ? { value: t.toReview, tooltip: `${t.toReview} file${t.toReview === 1 ? '' : 's'} to review` }
       : undefined;
@@ -219,7 +219,7 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
       .filter(Boolean)
       .join('-');
     item.command = {
-      command: 'chatdiff.openFile',
+      command: 'changetrail.openFile',
       title: 'Open changes',
       arguments: [f.uri.toString()],
     };

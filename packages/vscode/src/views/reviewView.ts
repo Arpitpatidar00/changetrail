@@ -1,6 +1,6 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
-import { sessionTitle } from '@chatdiff/core';
+import { sessionTitle } from '@changetrail/core';
 import type { ChatModel } from '../model/chatModel';
 
 /** One file row of the review card. Text only: the webview renders it via textContent. */
@@ -26,13 +26,13 @@ export interface ReviewSnapshot {
 
 /** Commands the card may run, and nothing else. */
 const ACTIONS: Record<string, string> = {
-  open: 'chatdiff.openFile',
-  acceptFile: 'chatdiff.acceptFile',
-  rejectFile: 'chatdiff.rejectFile',
-  acceptAll: 'chatdiff.acceptAll',
-  rejectAll: 'chatdiff.rejectAll',
-  review: 'chatdiff.nextChange',
-  walkthrough: 'chatdiff.walkthrough',
+  open: 'changetrail.openFile',
+  acceptFile: 'changetrail.acceptFile',
+  rejectFile: 'changetrail.rejectFile',
+  acceptAll: 'changetrail.acceptAll',
+  rejectAll: 'changetrail.rejectAll',
+  review: 'changetrail.nextChange',
+  walkthrough: 'changetrail.walkthrough',
 };
 
 export function reviewSnapshot(model: ChatModel): ReviewSnapshot | undefined {
@@ -66,7 +66,7 @@ export function reviewSnapshot(model: ChatModel): ReviewSnapshot | undefined {
  * Accept/Reject per file on hover, and Reject all / Accept all.
  */
 export class ReviewView implements vscode.WebviewViewProvider, vscode.Disposable {
-  static readonly id = 'chatdiff.review';
+  static readonly id = 'changetrail.review';
   private view: vscode.WebviewView | undefined;
   private readonly subs: vscode.Disposable[];
 

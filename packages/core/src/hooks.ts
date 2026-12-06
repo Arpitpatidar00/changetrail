@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { LEGACY_NAME } from './paths.js';
 
 /**
  * The bundled recorder's file name. `.cjs`, never `.js`: Node decides a `.js`
@@ -48,12 +49,17 @@ export function recorderHooks(command: string, script: string): HookConfig {
   };
 }
 
+/** A Claude Code plugin key (`name@marketplace`) of this recorder, under either name. */
+export function isOurPlugin(key: string): boolean {
+  return key.startsWith('changetrail@') || key.startsWith(`${LEGACY_NAME}@`);
+}
+
 /** Current and older recorder file names, so re-registering replaces old entries. */
 const MARK = /recorder\.c?js/;
 
 function isOurs(h: unknown): boolean {
   const s = JSON.stringify(h ?? {});
-  return MARK.test(s) && s.includes('chatdiff');
+  return MARK.test(s) && (s.includes('changetrail') || s.includes(LEGACY_NAME));
 }
 
 export interface RecorderEntry {
@@ -75,14 +81,14 @@ export function recorderEntries(hooks: unknown): RecorderEntry[] {
   return [...seen.values()];
 }
 
-/** Recorder scripts of the installed ChatDiff plugin(s), from Claude Code's plugin registry. */
+/** Recorder scripts of the installed ChangeTrail plugin(s), from Claude Code's plugin registry. */
 export function pluginRecorderScripts(claudeDir: string): string[] {
   try {
     const reg = JSON.parse(
       readFileSync(path.join(claudeDir, 'plugins', 'installed_plugins.json'), 'utf8'),
     ) as { plugins?: Record<string, Array<{ installPath?: string }>> };
     return Object.entries(reg.plugins ?? {})
-      .filter(([k]) => k.startsWith('chatdiff@'))
+      .filter(([k]) => isOurPlugin(k))
       .flatMap(([, installs]) => installs.map((i) => i.installPath ?? ''))
       .filter(Boolean)
       .map(

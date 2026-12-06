@@ -161,8 +161,8 @@ export class ShadowGit {
       ['core.hooksPath', '/dev/null'],
       ['gc.auto', '0'],
       ['advice.addIgnoredFile', 'false'],
-      ['user.name', 'ChatDiff'],
-      ['user.email', 'chatdiff@localhost'],
+      ['user.name', 'ChangeTrail'],
+      ['user.email', 'changetrail@localhost'],
     ];
     for (const [k, v] of config) this.run(['config', k, v]);
     // Stops the project's .gitattributes / LFS filters from altering stored bytes.
@@ -245,7 +245,7 @@ export class ShadowGit {
     }
     const listing = unique.map((sha) => `100644 blob ${sha}\t${sha}`).join('\n');
     const tree = this.text(['mktree', '--missing'], `${listing}\n`);
-    const commit = this.text(['commit-tree', tree, '-m', 'chatdiff keep-alive']);
+    const commit = this.text(['commit-tree', tree, '-m', 'changetrail keep-alive']);
     this.run(['update-ref', ref, commit]);
   }
 

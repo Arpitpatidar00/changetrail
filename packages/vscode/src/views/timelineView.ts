@@ -10,7 +10,7 @@ import {
   type FileChangeEvent,
   type Step,
   type TurnEntry,
-} from '@chatdiff/core';
+} from '@changetrail/core';
 import type { ChatModel } from '../model/chatModel';
 import { fmtDuration } from '../util/format';
 
@@ -29,7 +29,7 @@ export class TimelineView implements vscode.TreeDataProvider<Node>, vscode.Dispo
   private readonly stepStats = new Map<string, string>();
 
   constructor(private readonly model: ChatModel) {
-    this.view = vscode.window.createTreeView('chatdiff.timeline', {
+    this.view = vscode.window.createTreeView('changetrail.timeline', {
       treeDataProvider: this,
       showCollapseAll: true,
     });
@@ -146,7 +146,7 @@ export class TimelineView implements vscode.TreeDataProvider<Node>, vscode.Dispo
 
 function stepCommand(c: FileChangeEvent, s: Step): vscode.Command {
   return {
-    command: 'chatdiff.openStepDiff',
+    command: 'changetrail.openStepDiff',
     title: 'Open step diff',
     arguments: [c.path, c.before, c.after, `T${s.turn} · ${s.command ? 'Bash' : s.tool}`],
   };

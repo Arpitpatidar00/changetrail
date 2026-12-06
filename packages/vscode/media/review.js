@@ -1,4 +1,4 @@
-// ChatDiff review card. Every text value from the extension goes through
+// ChangeTrail review card. Every text value from the extension goes through
 // textContent; the only messages sent back are the fixed action names.
 // @ts-check
 (function () {

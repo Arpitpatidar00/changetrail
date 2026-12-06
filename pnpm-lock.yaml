@@ -187,7 +187,7 @@ importers:
 
   packages/cli:
     dependencies:
-      '@chatdiff/core':
+      '@changetrail/core':
         specifier: workspace:*
         version: link:../core
 
@@ -195,7 +195,7 @@ importers:
 
   packages/recorder:
     dependencies:
-      '@chatdiff/core':
+      '@changetrail/core':
         specifier: workspace:*
         version: link:../core
 

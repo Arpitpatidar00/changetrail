@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 let channel: vscode.LogOutputChannel | undefined;
 
 function ch(): vscode.LogOutputChannel {
-  channel ??= vscode.window.createOutputChannel('ChatDiff', { log: true });
+  channel ??= vscode.window.createOutputChannel('ChangeTrail', { log: true });
   return channel;
 }
 

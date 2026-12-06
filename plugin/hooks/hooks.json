@@ -1,5 +1,5 @@
 {
-  "description": "ChatDiff recorder: records what each Claude Code chat changes",
+  "description": "ChangeTrail recorder: records what each Claude Code chat changes",
   "hooks": {
     "SessionStart": [
       {

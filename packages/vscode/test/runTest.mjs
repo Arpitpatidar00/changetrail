@@ -11,11 +11,11 @@ import { runTests } from '@vscode/test-electron';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const extensionDevelopmentPath = path.resolve(here, '..');
 const recorder = path.resolve(here, '../../../plugin/dist/recorder.cjs');
-const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'chatdiff-it-root-')));
-const home = mkdtempSync(path.join(tmpdir(), 'chatdiff-it-home-'));
-const userData = mkdtempSync(path.join(tmpdir(), 'chatdiff-it-user-'));
-const env = { ...process.env, CHATDIFF_HOME: home, CLAUDE_PROJECT_DIR: root };
-const demo = process.env.CHATDIFF_SUITE?.includes('demo');
+const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'changetrail-it-root-')));
+const home = mkdtempSync(path.join(tmpdir(), 'changetrail-it-home-'));
+const userData = mkdtempSync(path.join(tmpdir(), 'changetrail-it-user-'));
+const env = { ...process.env, CHANGETRAIL_HOME: home, CLAUDE_PROJECT_DIR: root };
+const demo = process.env.CHANGETRAIL_SUITE?.includes('demo');
 spawnSync('mkdir', ['-p', path.join(userData, 'User')]);
 writeFileSync(
   path.join(userData, 'User', 'settings.json'),
@@ -125,7 +125,7 @@ hook('Stop', {
   last_assistant_message: 'Updated a.txt, created new.txt, removed gone.txt, edited w.txt.',
 });
 
-if (process.env.CHATDIFF_SUITE?.includes('demo')) {
+if (process.env.CHANGETRAIL_SUITE?.includes('demo')) {
   const mk = (rel, t) => {
     spawnSync('mkdir', ['-p', path.dirname(path.join(root, rel))]);
     file(rel, t);
@@ -213,7 +213,7 @@ export function formatPrice(n: number): string {
 
 // An install from before the .cjs rename, under a "type": "module" package.json
 // (as in a home folder): the extension must move it to a recorder that loads.
-const claudeDir = mkdtempSync(path.join(tmpdir(), 'chatdiff-it-claude-'));
+const claudeDir = mkdtempSync(path.join(tmpdir(), 'changetrail-it-claude-'));
 writeFileSync(path.join(home, 'package.json'), '{"type":"module"}\n');
 writeFileSync(path.join(home, 'recorder.js'), 'require("node:fs");\n');
 writeFileSync(
@@ -245,7 +245,7 @@ try {
       ? { vscodeExecutablePath: process.env.VSCODE_EXECUTABLE }
       : {}),
     extensionDevelopmentPath,
-    extensionTestsPath: path.join(here, process.env.CHATDIFF_SUITE ?? 'suite/index.cjs'),
+    extensionTestsPath: path.join(here, process.env.CHANGETRAIL_SUITE ?? 'suite/index.cjs'),
     launchArgs: [
       root,
       '--disable-extensions',
@@ -254,9 +254,9 @@ try {
       `--user-data-dir=${userData}`,
     ],
     extensionTestsEnv: {
-      CHATDIFF_HOME: home,
+      CHANGETRAIL_HOME: home,
       CLAUDE_CONFIG_DIR: claudeDir,
-      CHATDIFF_IT_ROOT: root,
+      CHANGETRAIL_IT_ROOT: root,
       DEMO_FILE: process.env.DEMO_FILE ?? '',
       DEMO_HOLD_MS: process.env.DEMO_HOLD_MS ?? '',
       DEMO_WALKTHROUGH: process.env.DEMO_WALKTHROUGH ?? '',

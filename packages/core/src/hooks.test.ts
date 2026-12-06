@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   hasRecorderHooks,
+  isOurPlugin,
   mergeRecorderHooks,
   RECORDER_FILE,
   recorderEntries,
@@ -27,7 +28,7 @@ describe('recorder hooks', () => {
     const theirs = {
       PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'lint.sh' }] }],
     };
-    const ours = recorderHooks('/usr/local/bin/node', `/Users/me/.chatdiff/${RECORDER_FILE}`);
+    const ours = recorderHooks('/usr/local/bin/node', `/Users/me/.changetrail/${RECORDER_FILE}`);
     const once = mergeRecorderHooks(theirs, ours);
     const twice = mergeRecorderHooks(once, ours);
     expect(twice).toEqual(once);
@@ -39,15 +40,25 @@ describe('recorder hooks', () => {
   });
 
   it('re-registering replaces entries for the older recorder.js', () => {
-    const old = recorderHooks('/usr/bin/node', '/Users/me/.chatdiff/recorder.js');
+    const old = recorderHooks('/usr/bin/node', '/Users/me/.changetrail/recorder.js');
     expect(recorderEntries(old)).toEqual([
-      { command: '/usr/bin/node', script: '/Users/me/.chatdiff/recorder.js' },
+      { command: '/usr/bin/node', script: '/Users/me/.changetrail/recorder.js' },
     ]);
-    const next = recorderHooks('/usr/bin/node', `/Users/me/.chatdiff/${RECORDER_FILE}`);
+    const next = recorderHooks('/usr/bin/node', `/Users/me/.changetrail/${RECORDER_FILE}`);
     const merged = mergeRecorderHooks(old, next);
     expect(merged).toEqual(next);
     expect(recorderEntries(merged)).toEqual([
-      { command: '/usr/bin/node', script: `/Users/me/.chatdiff/${RECORDER_FILE}` },
+      { command: '/usr/bin/node', script: `/Users/me/.changetrail/${RECORDER_FILE}` },
     ]);
+  });
+
+  it('adopts hooks and plugins installed under the old ChatDiff name', () => {
+    const old = recorderHooks('/usr/bin/node', '/Users/me/.chatdiff/recorder.cjs');
+    expect(hasRecorderHooks(old)).toBe(true);
+    const next = recorderHooks('/usr/bin/node', `/Users/me/.changetrail/${RECORDER_FILE}`);
+    expect(mergeRecorderHooks(old, next)).toEqual(next);
+    expect(isOurPlugin('chatdiff@chatdiff')).toBe(true);
+    expect(isOurPlugin('changetrail@changetrail')).toBe(true);
+    expect(isOurPlugin('other@market')).toBe(false);
   });
 });

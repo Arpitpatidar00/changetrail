@@ -1,8 +1,9 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import {
   ensureDir,
+  legacyHome,
   mergeRecorderHooks,
   RECORDER_FILE,
   recorderEntries,
@@ -10,13 +11,13 @@ import {
   removeRecorderHooks,
   storeHome,
   writeFileAtomic,
-} from '@chatdiff/core';
+} from '@changetrail/core';
 import { claudeSettingsFile, findNode, registrations } from './environment';
 import { log } from '../util/log';
 
 const MARKETPLACE_SETTING = 'pluginMarketplace';
 /** The public GitHub repo doubles as the Claude Code plugin marketplace. */
-const DEFAULT_MARKETPLACE = 'Arpitpatidar00/chatdiff';
+const DEFAULT_MARKETPLACE = 'Arpitpatidar00/changetrail';
 
 /** Stable location for the recorder used by the settings.json fallback. */
 export function installedRecorderPath(): string {
@@ -50,24 +51,31 @@ export function repairRecorderInstall(ctx: vscode.ExtensionContext): void {
   }
   const entries = recorderEntries(settings.hooks);
   const target = installedRecorderPath();
-  // Only an install made by "Install recorder" (a copy under ~/.chatdiff) is ours to maintain.
-  const ours = entries.filter((e) => path.dirname(e.script) === path.dirname(target));
+  // Only an install made by "Install recorder" (a copy under ~/.changetrail,
+  // or ~/.chatdiff before the rename) is ours to maintain.
+  const homes = [path.dirname(target), legacyHome()];
+  const ours = entries.filter((e) => homes.includes(path.dirname(e.script)));
   if (ours.length === 0) return;
   if (copyRecorder(ctx)) log.info(`Updated ${target}`);
   if (ours.every((e) => e.script === target)) return;
   const node = ours[0]!.command;
   void editSettings(
     (hooks) => mergeRecorderHooks(hooks, recorderHooks(node, target)),
-    'ChatDiff updated its Claude Code hooks. Start a new Claude Code chat to record it.',
+    'ChangeTrail updated its Claude Code hooks. Start a new Claude Code chat to record it.',
   ).then(() => {
     for (const e of ours) if (e.script !== target) rmSync(e.script, { force: true });
+    try {
+      rmdirSync(legacyHome()); // Only if empty: never deletes recordings.
+    } catch {
+      // Not empty or already gone.
+    }
   });
 }
 
 export async function installRecorder(ctx: vscode.ExtensionContext): Promise<void> {
   const reg = registrations();
   const marketplace = vscode.workspace
-    .getConfiguration('chatdiff')
+    .getConfiguration('changetrail')
     .get<string>(MARKETPLACE_SETTING, '');
   type Item = vscode.QuickPickItem & { action: 'plugin' | 'settings' | 'remove' | 'manual' };
   const items: Item[] = [];
@@ -104,12 +112,12 @@ export async function installRecorder(ctx: vscode.ExtensionContext): Promise<voi
           ? 'Hooks are registered in settings.json.'
           : 'Not registered yet.';
   const pick = await vscode.window.showQuickPick(items, {
-    title: `Install the ChatDiff recorder · ${status}`,
+    title: `Install the ChangeTrail recorder · ${status}`,
   });
   if (!pick) return;
   switch (pick.action) {
     case 'plugin': {
-      const q = new URLSearchParams({ plugin: 'chatdiff', marketplace });
+      const q = new URLSearchParams({ plugin: 'changetrail', marketplace });
       await vscode.env.openExternal(
         vscode.Uri.parse(
           `${vscode.env.uriScheme}://anthropic.claude-code/install-plugin?${q.toString()}`,
@@ -119,7 +127,7 @@ export async function installRecorder(ctx: vscode.ExtensionContext): Promise<voi
     }
     case 'manual': {
       const repo = marketplace || DEFAULT_MARKETPLACE;
-      const text = `/plugin marketplace add ${repo}\n/plugin install chatdiff@chatdiff`;
+      const text = `/plugin marketplace add ${repo}\n/plugin install changetrail@changetrail`;
       await vscode.env.clipboard.writeText(text);
       void vscode.window.showInformationMessage(
         `Run these in Claude Code (copied): ${text.replace('\n', '  then  ')}`,
@@ -129,7 +137,7 @@ export async function installRecorder(ctx: vscode.ExtensionContext): Promise<voi
     case 'remove':
       await editSettings(
         (hooks) => removeRecorderHooks(hooks),
-        'Removed the ChatDiff hooks from settings.json.',
+        'Removed the ChangeTrail hooks from settings.json.',
       );
       return;
     case 'settings':
@@ -141,7 +149,7 @@ export async function installRecorder(ctx: vscode.ExtensionContext): Promise<voi
 async function installIntoSettings(ctx: vscode.ExtensionContext): Promise<void> {
   if (registrations().plugin) {
     const go = await vscode.window.showWarningMessage(
-      'The ChatDiff plugin is already enabled. Registering hooks too records each event twice (deduplicated). Continue?',
+      'The ChangeTrail plugin is already enabled. Registering hooks too records each event twice (deduplicated). Continue?',
       { modal: true },
       'Continue',
     );
@@ -150,13 +158,13 @@ async function installIntoSettings(ctx: vscode.ExtensionContext): Promise<void> 
   const node = await findNode();
   if (!node) {
     void vscode.window.showErrorMessage(
-      'ChatDiff needs Node.js ≥ 20 to record chats, and none was found. Install Node, then try again.',
+      'ChangeTrail needs Node.js ≥ 20 to record chats, and none was found. Install Node, then try again.',
     );
     return;
   }
   const target = installedRecorderPath();
   const ok = await vscode.window.showInformationMessage(
-    `Register the ChatDiff recorder in ${claudeSettingsFile()}?`,
+    `Register the ChangeTrail recorder in ${claudeSettingsFile()}?`,
     {
       modal: true,
       detail: `Hooks run: ${node} ${target}\nThe current file is backed up first. Other hooks are kept.`,
@@ -167,7 +175,7 @@ async function installIntoSettings(ctx: vscode.ExtensionContext): Promise<void> 
   copyRecorder(ctx);
   await editSettings(
     (hooks) => mergeRecorderHooks(hooks, recorderHooks(node, target)),
-    'ChatDiff recorder registered. Start a new Claude Code chat (or /hooks to reload) to record it.',
+    'ChangeTrail recorder registered. Start a new Claude Code chat (or /hooks to reload) to record it.',
   );
 }
 
@@ -180,11 +188,11 @@ async function editSettings(change: (hooks: unknown) => unknown, done: string): 
       settings = JSON.parse(raw) as Record<string, unknown>;
     } catch {
       void vscode.window.showErrorMessage(
-        `ChatDiff: ${file} is not valid JSON; fix it first (nothing was changed).`,
+        `ChangeTrail: ${file} is not valid JSON; fix it first (nothing was changed).`,
       );
       return;
     }
-    writeFileAtomic(`${file}.chatdiff-backup-${Date.now()}`, raw);
+    writeFileAtomic(`${file}.changetrail-backup-${Date.now()}`, raw);
   }
   const hooks = change(settings.hooks);
   if (hooks && Object.keys(hooks as object).length) settings.hooks = hooks;

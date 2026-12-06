@@ -20,7 +20,7 @@ Decision: **fsmonitor off** (slower p95 and a background daemon per store).
 
 ## Real chat (scripted `claude -p`, plugin via `--plugin-dir`)
 
-Timing log (`CHATDIFF_TIMING=1`) from the end-to-end run in a sandbox repo with 30 unrelated dirty files:
+Timing log (`CHANGETRAIL_TIMING=1`) from the end-to-end run in a sandbox repo with 30 unrelated dirty files:
 
 | Event                                                  | Time             |
 | ------------------------------------------------------ | ---------------- |
@@ -31,7 +31,7 @@ Timing log (`CHATDIFF_TIMING=1`) from the end-to-end run in a sandbox repo with 
 | PreToolUse Bash (snapshot) / PostToolUse Bash          | 52–69 / 47–60 ms |
 | Stop / SessionEnd                                      | 35 / 50 ms       |
 
-`chatdiff files` listed exactly the 6 files the chat changed. `git status` showed 36.
+`changetrail files` listed exactly the 6 files the chat changed. `git status` showed 36.
 
 ## Viewer
 
@@ -39,5 +39,5 @@ Timing log (`CHATDIFF_TIMING=1`) from the end-to-end run in a sandbox repo with 
 | -------------------------------------------------------------- | ------------------------------------------------------------ | --------- |
 | Hunks for a 5k-line file with 51 scattered edits               | < 50 ms (asserted in `diff.test.ts`)                         | ≤ 50 ms ✓ |
 | Worst case: 6k-line full rewrite (falls back past 2,000 edits) | < 5 s bound (asserted)                                       | n/a       |
-| Extension activation                                           | logged in "ChatDiff" output (debug)                          | n/a       |
+| Extension activation                                           | logged in "ChangeTrail" output (debug)                       | n/a       |
 | UI refresh after an event                                      | watcher debounce 150 ms + recompute; poll fallback every 3 s | ≤ 500 ms  |

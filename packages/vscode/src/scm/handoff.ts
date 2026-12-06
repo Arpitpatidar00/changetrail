@@ -8,7 +8,7 @@ import {
   stageChatChanges,
   stagedPaths,
   type StageItem,
-} from '@chatdiff/core';
+} from '@changetrail/core';
 import type { ChatModel, FileState, PendingHunk } from '../model/chatModel';
 import { log } from '../util/log';
 
@@ -55,7 +55,7 @@ export async function stageChat(
         },
         {
           label: 'Only accepted changes',
-          description: 'what you accepted in ChatDiff',
+          description: 'what you accepted in ChangeTrail',
           mode: 'accepted' as const,
         },
       ],
@@ -67,7 +67,7 @@ export async function stageChat(
   const items = stageItems(model.fileStates(), mode);
   if (items.length === 0) {
     void vscode.window.showInformationMessage(
-      mode === 'accepted' ? 'ChatDiff: nothing accepted yet.' : 'ChatDiff: nothing to stage.',
+      mode === 'accepted' ? 'ChangeTrail: nothing accepted yet.' : 'ChangeTrail: nothing to stage.',
     );
     return [];
   }
@@ -77,13 +77,13 @@ export async function stageChat(
   );
   if (r.failed.length) {
     void vscode.window.showErrorMessage(
-      `ChatDiff: could not stage ${r.failed.map((f) => f.path).join(', ')}. See "ChatDiff: Show logs".`,
+      `ChangeTrail: could not stage ${r.failed.map((f) => f.path).join(', ')}. See "ChangeTrail: Show logs".`,
     );
     for (const f of r.failed) log.error(`Stage ${f.path}`, f.error);
   }
   if (r.whole.length) {
     void vscode.window.showWarningMessage(
-      `ChatDiff: ${r.whole.length} file${r.whole.length === 1 ? '' : 's'} staged as whole files (the git index had moved on): ${r.whole.slice(0, 5).join(', ')}`,
+      `ChangeTrail: ${r.whole.length} file${r.whole.length === 1 ? '' : 's'} staged as whole files (the git index had moved on): ${r.whole.slice(0, 5).join(', ')}`,
     );
   } else if (!r.failed.length) {
     void vscode.window.setStatusBarMessage(
@@ -123,11 +123,13 @@ export async function commitChat(model: ChatModel, messageFromBox?: string): Pro
   if (!staged?.length) return false;
   const r = commit(active.root.root, message);
   if (!r.ok) {
-    void vscode.window.showErrorMessage(`ChatDiff: commit failed: ${r.error ?? 'unknown error'}`);
+    void vscode.window.showErrorMessage(
+      `ChangeTrail: commit failed: ${r.error ?? 'unknown error'}`,
+    );
     return false;
   }
   void vscode.window.showInformationMessage(
-    `ChatDiff: committed ${staged.length} file${staged.length === 1 ? '' : 's'} from this chat.`,
+    `ChangeTrail: committed ${staged.length} file${staged.length === 1 ? '' : 's'} from this chat.`,
   );
   return true;
 }
@@ -174,7 +176,7 @@ export async function askClaude(
   }
   await vscode.env.clipboard.writeText(prompt);
   void vscode.window.showInformationMessage(
-    `ChatDiff: prompt copied. Paste it into Claude Code${hasClaude ? '' : ' (the Claude Code extension is not installed)'}: ${path.basename(rel)}${lines}`,
+    `ChangeTrail: prompt copied. Paste it into Claude Code${hasClaude ? '' : ' (the Claude Code extension is not installed)'}: ${path.basename(rel)}${lines}`,
   );
 }
 

@@ -24,7 +24,7 @@ import {
   type ReviewState,
   type SessionMeta,
   type SessionView,
-} from '@chatdiff/core';
+} from '@changetrail/core';
 import type { RootStore, Workspaces } from '../store/workspaces';
 import { settings } from '../util/settings';
 import { log } from '../util/log';
@@ -98,7 +98,7 @@ export class ChatModel implements vscode.Disposable {
       vscode.workspace.onDidSaveTextDocument((d) => this.recomputeUri(d.uri)),
       vscode.workspace.onDidCloseTextDocument((d) => this.recomputeUri(d.uri)),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration('chatdiff')) this.scheduleRefresh(0);
+        if (e.affectsConfiguration('changetrail')) this.scheduleRefresh(0);
       }),
     );
     this.scheduleRefresh(0);
@@ -152,7 +152,7 @@ export class ChatModel implements vscode.Disposable {
   /** Pins a chat; `undefined` returns to following the most recent one. */
   select(sessionId: string | undefined): void {
     this.pinnedId = sessionId;
-    void vscode.commands.executeCommand('setContext', 'chatdiff.pinned', !!sessionId);
+    void vscode.commands.executeCommand('setContext', 'changetrail.pinned', !!sessionId);
     this.scheduleRefresh(0);
   }
 
@@ -172,7 +172,7 @@ export class ChatModel implements vscode.Disposable {
         (autoFollow || !this.active
           ? all[0]
           : (all.find((s) => s.meta.sessionId === this.active?.meta.sessionId) ?? all[0]));
-      void vscode.commands.executeCommand('setContext', 'chatdiff.hasSessions', all.length > 0);
+      void vscode.commands.executeCommand('setContext', 'changetrail.hasSessions', all.length > 0);
       if (!chosen) {
         this.active = undefined;
         this.files.clear();

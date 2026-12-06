@@ -1,9 +1,9 @@
 {
-  "name": "chatdiff",
-  "displayName": "ChatDiff: Review Claude Code changes per chat",
+  "name": "changetrail",
+  "displayName": "ChangeTrail: Review Claude Code changes per chat",
   "description": "See exactly what each Claude Code chat changed, grouped by prompt, and accept or reject it inline.",
-  "version": "0.2.1",
-  "publisher": "chatdiff",
+  "version": "0.3.0",
+  "publisher": "changetrail",
   "license": "MIT",
   "icon": "media/icon.png",
   "engines": {
@@ -14,12 +14,16 @@
     "Other"
   ],
   "keywords": [
-    "claude",
     "claude code",
     "ai",
+    "agent",
     "review",
     "diff",
-    "agent"
+    "inline diff",
+    "accept",
+    "reject",
+    "changes",
+    "code review"
   ],
   "extensionKind": [
     "workspace"
@@ -39,473 +43,473 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "chatdiff",
-          "title": "ChatDiff",
-          "icon": "media/chatdiff.svg"
+          "id": "changetrail",
+          "title": "ChangeTrail",
+          "icon": "media/changetrail.svg"
         }
       ]
     },
     "views": {
-      "chatdiff": [
+      "changetrail": [
         {
           "type": "webview",
-          "id": "chatdiff.review",
+          "id": "changetrail.review",
           "name": "Review",
-          "icon": "media/chatdiff.svg"
+          "icon": "media/changetrail.svg"
         },
         {
-          "id": "chatdiff.sessions",
+          "id": "changetrail.sessions",
           "name": "Sessions",
-          "icon": "media/chatdiff.svg"
+          "icon": "media/changetrail.svg"
         },
         {
-          "id": "chatdiff.changes",
+          "id": "changetrail.changes",
           "name": "Changes",
-          "icon": "media/chatdiff.svg",
+          "icon": "media/changetrail.svg",
           "visibility": "collapsed"
         },
         {
-          "id": "chatdiff.timeline",
+          "id": "changetrail.timeline",
           "name": "Timeline",
-          "icon": "media/chatdiff.svg",
+          "icon": "media/changetrail.svg",
           "visibility": "collapsed"
         },
         {
-          "id": "chatdiff.tasks",
+          "id": "changetrail.tasks",
           "name": "Tasks",
-          "icon": "media/chatdiff.svg",
+          "icon": "media/changetrail.svg",
           "visibility": "collapsed"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "chatdiff.sessions",
-        "when": "!chatdiff.hasSessions",
-        "contents": "No Claude Code chats recorded for this workspace yet.\n\nChatDiff records what each chat changes through a small Claude Code plugin (hooks). Install it once, then start a chat.\n[Install recorder](command:chatdiff.installRecorder)\n[Run Doctor](command:chatdiff.doctor)"
+        "view": "changetrail.sessions",
+        "when": "!changetrail.hasSessions",
+        "contents": "No Claude Code chats recorded for this workspace yet.\n\nChangeTrail records what each chat changes through a small Claude Code plugin (hooks). Install it once, then start a chat.\n[Install recorder](command:changetrail.installRecorder)\n[Run Doctor](command:changetrail.doctor)"
       },
       {
-        "view": "chatdiff.changes",
-        "when": "chatdiff.hasSessions && !chatdiff.hasChanges",
+        "view": "changetrail.changes",
+        "when": "changetrail.hasSessions && !changetrail.hasChanges",
         "contents": "This chat has not changed any files yet."
       }
     ],
     "commands": [
       {
-        "command": "chatdiff.selectChat",
+        "command": "changetrail.selectChat",
         "title": "Select chat",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(list-selection)"
       },
       {
-        "command": "chatdiff.followActiveChat",
+        "command": "changetrail.followActiveChat",
         "title": "Follow the most recent chat",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(pin)"
       },
       {
-        "command": "chatdiff.pinChat",
+        "command": "changetrail.pinChat",
         "title": "Pin chat",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(pinned)"
       },
       {
-        "command": "chatdiff.refresh",
+        "command": "changetrail.refresh",
         "title": "Refresh",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(refresh)"
       },
       {
-        "command": "chatdiff.openAllChanges",
+        "command": "changetrail.openAllChanges",
         "title": "Open all changes",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(diff-multiple)"
       },
       {
-        "command": "chatdiff.openFile",
+        "command": "changetrail.openFile",
         "title": "Open changes",
-        "category": "ChatDiff"
+        "category": "ChangeTrail"
       },
       {
-        "command": "chatdiff.openDiff",
+        "command": "changetrail.openDiff",
         "title": "Open diff",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(diff)"
       },
       {
-        "command": "chatdiff.openStepDiff",
+        "command": "changetrail.openStepDiff",
         "title": "Open step diff",
-        "category": "ChatDiff"
+        "category": "ChangeTrail"
       },
       {
-        "command": "chatdiff.acceptChange",
+        "command": "changetrail.acceptChange",
         "title": "Accept change",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(check)"
       },
       {
-        "command": "chatdiff.rejectChange",
+        "command": "changetrail.rejectChange",
         "title": "Reject change",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(close)"
       },
       {
-        "command": "chatdiff.showOriginal",
+        "command": "changetrail.showOriginal",
         "title": "Show original",
-        "category": "ChatDiff"
+        "category": "ChangeTrail"
       },
       {
-        "command": "chatdiff.acceptFile",
+        "command": "changetrail.acceptFile",
         "title": "Accept file",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(check)"
       },
       {
-        "command": "chatdiff.rejectFile",
+        "command": "changetrail.rejectFile",
         "title": "Reject file",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(close)"
       },
       {
-        "command": "chatdiff.acceptAll",
+        "command": "changetrail.acceptAll",
         "title": "Accept all",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(check-all)"
       },
       {
-        "command": "chatdiff.rejectAll",
+        "command": "changetrail.rejectAll",
         "title": "Reject all",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(close-all)"
       },
       {
-        "command": "chatdiff.nextChange",
+        "command": "changetrail.nextChange",
         "title": "Next change",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(arrow-down)"
       },
       {
-        "command": "chatdiff.previousChange",
+        "command": "changetrail.previousChange",
         "title": "Previous change",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(arrow-up)"
       },
       {
-        "command": "chatdiff.nextFile",
+        "command": "changetrail.nextFile",
         "title": "Next file",
-        "category": "ChatDiff"
+        "category": "ChangeTrail"
       },
       {
-        "command": "chatdiff.walkthrough",
+        "command": "changetrail.walkthrough",
         "title": "Walkthrough",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(play)"
       },
       {
-        "command": "chatdiff.toggleReviewMode",
+        "command": "changetrail.toggleReviewMode",
         "title": "Toggle highlights / inline diff",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(diff-single)"
       },
       {
-        "command": "chatdiff.groupBy",
+        "command": "changetrail.groupBy",
         "title": "Group changes by…",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(list-tree)"
       },
       {
-        "command": "chatdiff.filterToReview",
+        "command": "changetrail.filterToReview",
         "title": "Filter: to review only",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(filter)"
       },
       {
-        "command": "chatdiff.filterClaudeOnly",
+        "command": "changetrail.filterClaudeOnly",
         "title": "Filter: Claude only",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(sparkle)"
       },
       {
-        "command": "chatdiff.stageChat",
+        "command": "changetrail.stageChat",
         "title": "Stage chat changes",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(add)"
       },
       {
-        "command": "chatdiff.commitChat",
+        "command": "changetrail.commitChat",
         "title": "Commit chat changes",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(check)"
       },
       {
-        "command": "chatdiff.exportSummary",
+        "command": "changetrail.exportSummary",
         "title": "Export summary (Markdown)",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(markdown)"
       },
       {
-        "command": "chatdiff.askClaude",
+        "command": "changetrail.askClaude",
         "title": "Ask Claude about change",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(comment-discussion)"
       },
       {
-        "command": "chatdiff.installRecorder",
+        "command": "changetrail.installRecorder",
         "title": "Install recorder",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(plug)"
       },
       {
-        "command": "chatdiff.doctor",
+        "command": "changetrail.doctor",
         "title": "Doctor",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(pulse)"
       },
       {
-        "command": "chatdiff.showLogs",
+        "command": "changetrail.showLogs",
         "title": "Show logs",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(output)"
       },
       {
-        "command": "chatdiff.togglePause",
+        "command": "changetrail.togglePause",
         "title": "Pause / resume recording",
-        "category": "ChatDiff",
+        "category": "ChangeTrail",
         "icon": "$(debug-pause)"
       }
     ],
     "menus": {
       "commandPalette": [
         {
-          "command": "chatdiff.openFile",
+          "command": "changetrail.openFile",
           "when": "false"
         },
         {
-          "command": "chatdiff.openDiff",
+          "command": "changetrail.openDiff",
           "when": "false"
         },
         {
-          "command": "chatdiff.openStepDiff",
+          "command": "changetrail.openStepDiff",
           "when": "false"
         },
         {
-          "command": "chatdiff.showOriginal",
+          "command": "changetrail.showOriginal",
           "when": "false"
         },
         {
-          "command": "chatdiff.pinChat",
+          "command": "changetrail.pinChat",
           "when": "false"
         }
       ],
       "view/title": [
         {
-          "command": "chatdiff.followActiveChat",
-          "when": "view == chatdiff.sessions && chatdiff.pinned",
+          "command": "changetrail.followActiveChat",
+          "when": "view == changetrail.sessions && changetrail.pinned",
           "group": "navigation@1"
         },
         {
-          "command": "chatdiff.refresh",
-          "when": "view == chatdiff.sessions",
+          "command": "changetrail.refresh",
+          "when": "view == changetrail.sessions",
           "group": "navigation@2"
         },
         {
-          "command": "chatdiff.installRecorder",
-          "when": "view == chatdiff.sessions",
+          "command": "changetrail.installRecorder",
+          "when": "view == changetrail.sessions",
           "group": "1_setup@1"
         },
         {
-          "command": "chatdiff.doctor",
-          "when": "view == chatdiff.sessions",
+          "command": "changetrail.doctor",
+          "when": "view == changetrail.sessions",
           "group": "1_setup@2"
         },
         {
-          "command": "chatdiff.togglePause",
-          "when": "view == chatdiff.sessions",
+          "command": "changetrail.togglePause",
+          "when": "view == changetrail.sessions",
           "group": "1_setup@3"
         },
         {
-          "command": "chatdiff.acceptAll",
-          "when": "view == chatdiff.changes && chatdiff.hasPending",
+          "command": "changetrail.acceptAll",
+          "when": "view == changetrail.changes && changetrail.hasPending",
           "group": "navigation@1"
         },
         {
-          "command": "chatdiff.rejectAll",
-          "when": "view == chatdiff.changes && chatdiff.hasPending",
+          "command": "changetrail.rejectAll",
+          "when": "view == changetrail.changes && changetrail.hasPending",
           "group": "navigation@2"
         },
         {
-          "command": "chatdiff.openAllChanges",
-          "when": "view == chatdiff.changes && chatdiff.hasChanges",
+          "command": "changetrail.openAllChanges",
+          "when": "view == changetrail.changes && changetrail.hasChanges",
           "group": "navigation@3"
         },
         {
-          "command": "chatdiff.walkthrough",
-          "when": "view == chatdiff.changes && chatdiff.hasPending",
+          "command": "changetrail.walkthrough",
+          "when": "view == changetrail.changes && changetrail.hasPending",
           "group": "navigation@4"
         },
         {
-          "command": "chatdiff.groupBy",
-          "when": "view == chatdiff.changes",
+          "command": "changetrail.groupBy",
+          "when": "view == changetrail.changes",
           "group": "1_view@1"
         },
         {
-          "command": "chatdiff.filterToReview",
-          "when": "view == chatdiff.changes",
+          "command": "changetrail.filterToReview",
+          "when": "view == changetrail.changes",
           "group": "1_view@2"
         },
         {
-          "command": "chatdiff.filterClaudeOnly",
-          "when": "view == chatdiff.changes",
+          "command": "changetrail.filterClaudeOnly",
+          "when": "view == changetrail.changes",
           "group": "1_view@3"
         },
         {
-          "command": "chatdiff.toggleReviewMode",
-          "when": "view == chatdiff.changes",
+          "command": "changetrail.toggleReviewMode",
+          "when": "view == changetrail.changes",
           "group": "1_view@4"
         },
         {
-          "command": "chatdiff.stageChat",
-          "when": "view == chatdiff.changes && chatdiff.hasChanges",
+          "command": "changetrail.stageChat",
+          "when": "view == changetrail.changes && changetrail.hasChanges",
           "group": "2_git@1"
         },
         {
-          "command": "chatdiff.commitChat",
-          "when": "view == chatdiff.changes && chatdiff.hasChanges",
+          "command": "changetrail.commitChat",
+          "when": "view == changetrail.changes && changetrail.hasChanges",
           "group": "2_git@2"
         },
         {
-          "command": "chatdiff.exportSummary",
-          "when": "view == chatdiff.changes && chatdiff.hasChanges",
+          "command": "changetrail.exportSummary",
+          "when": "view == changetrail.changes && changetrail.hasChanges",
           "group": "2_git@3"
         }
       ],
       "view/item/context": [
         {
-          "command": "chatdiff.acceptFile",
-          "when": "view == chatdiff.changes && viewItem =~ /pending/",
+          "command": "changetrail.acceptFile",
+          "when": "view == changetrail.changes && viewItem =~ /pending/",
           "group": "inline@1"
         },
         {
-          "command": "chatdiff.rejectFile",
-          "when": "view == chatdiff.changes && viewItem =~ /file/ && viewItem =~ /restorable/",
+          "command": "changetrail.rejectFile",
+          "when": "view == changetrail.changes && viewItem =~ /file/ && viewItem =~ /restorable/",
           "group": "inline@2"
         },
         {
-          "command": "chatdiff.openDiff",
-          "when": "view == chatdiff.changes && viewItem =~ /file/",
+          "command": "changetrail.openDiff",
+          "when": "view == changetrail.changes && viewItem =~ /file/",
           "group": "inline@3"
         },
         {
-          "command": "chatdiff.acceptFile",
-          "when": "view == chatdiff.changes && viewItem =~ /group/",
+          "command": "changetrail.acceptFile",
+          "when": "view == changetrail.changes && viewItem =~ /group/",
           "group": "inline@1"
         },
         {
-          "command": "chatdiff.pinChat",
-          "when": "view == chatdiff.sessions && viewItem == session",
+          "command": "changetrail.pinChat",
+          "when": "view == changetrail.sessions && viewItem == session",
           "group": "inline@1"
         }
       ],
       "editor/title": [
         {
-          "command": "chatdiff.previousChange",
-          "when": "chatdiff.editorHasChanges && !isInDiffEditor",
+          "command": "changetrail.previousChange",
+          "when": "changetrail.editorHasChanges && !isInDiffEditor",
           "group": "navigation@1"
         },
         {
-          "command": "chatdiff.nextChange",
-          "when": "chatdiff.editorHasChanges && !isInDiffEditor",
+          "command": "changetrail.nextChange",
+          "when": "changetrail.editorHasChanges && !isInDiffEditor",
           "group": "navigation@2"
         },
         {
-          "command": "chatdiff.acceptFile",
-          "when": "chatdiff.editorHasChanges",
+          "command": "changetrail.acceptFile",
+          "when": "changetrail.editorHasChanges",
           "group": "navigation@3"
         },
         {
-          "command": "chatdiff.rejectFile",
-          "when": "chatdiff.editorHasChanges",
+          "command": "changetrail.rejectFile",
+          "when": "changetrail.editorHasChanges",
           "group": "navigation@4"
         },
         {
-          "command": "chatdiff.toggleReviewMode",
-          "when": "chatdiff.editorHasChanges",
+          "command": "changetrail.toggleReviewMode",
+          "when": "changetrail.editorHasChanges",
           "group": "navigation@90"
         }
       ],
       "scm/title": [
         {
-          "command": "chatdiff.acceptAll",
-          "when": "scmProvider == chatdiff",
+          "command": "changetrail.acceptAll",
+          "when": "scmProvider == changetrail",
           "group": "navigation@1"
         },
         {
-          "command": "chatdiff.stageChat",
-          "when": "scmProvider == chatdiff",
+          "command": "changetrail.stageChat",
+          "when": "scmProvider == changetrail",
           "group": "navigation@2"
         }
       ],
       "scm/resourceState/context": [
         {
-          "command": "chatdiff.acceptFile",
-          "when": "scmProvider == chatdiff && scmResourceGroup == toReview",
+          "command": "changetrail.acceptFile",
+          "when": "scmProvider == changetrail && scmResourceGroup == toReview",
           "group": "inline@1"
         },
         {
-          "command": "chatdiff.rejectFile",
-          "when": "scmProvider == chatdiff",
+          "command": "changetrail.rejectFile",
+          "when": "scmProvider == changetrail",
           "group": "inline@2"
         }
       ]
     },
     "keybindings": [
       {
-        "command": "chatdiff.acceptChange",
+        "command": "changetrail.acceptChange",
         "key": "ctrl+; y",
         "mac": "cmd+; y",
-        "when": "editorTextFocus && chatdiff.editorHasChanges"
+        "when": "editorTextFocus && changetrail.editorHasChanges"
       },
       {
-        "command": "chatdiff.rejectChange",
+        "command": "changetrail.rejectChange",
         "key": "ctrl+; n",
         "mac": "cmd+; n",
-        "when": "editorTextFocus && chatdiff.editorHasChanges"
+        "when": "editorTextFocus && changetrail.editorHasChanges"
       },
       {
-        "command": "chatdiff.nextChange",
+        "command": "changetrail.nextChange",
         "key": "ctrl+; j",
         "mac": "cmd+; j",
-        "when": "chatdiff.hasPending"
+        "when": "changetrail.hasPending"
       },
       {
-        "command": "chatdiff.previousChange",
+        "command": "changetrail.previousChange",
         "key": "ctrl+; k",
         "mac": "cmd+; k",
-        "when": "chatdiff.hasPending"
+        "when": "changetrail.hasPending"
       },
       {
-        "command": "chatdiff.acceptFile",
+        "command": "changetrail.acceptFile",
         "key": "ctrl+; shift+y",
         "mac": "cmd+; shift+y",
-        "when": "editorTextFocus && chatdiff.editorHasChanges"
+        "when": "editorTextFocus && changetrail.editorHasChanges"
       },
       {
-        "command": "chatdiff.rejectFile",
+        "command": "changetrail.rejectFile",
         "key": "ctrl+; shift+n",
         "mac": "cmd+; shift+n",
-        "when": "editorTextFocus && chatdiff.editorHasChanges"
+        "when": "editorTextFocus && changetrail.editorHasChanges"
       },
       {
-        "command": "chatdiff.walkthrough",
+        "command": "changetrail.walkthrough",
         "key": "ctrl+; w",
         "mac": "cmd+; w",
-        "when": "chatdiff.hasPending"
+        "when": "changetrail.hasPending"
       }
     ],
     "configuration": {
-      "title": "ChatDiff",
+      "title": "ChangeTrail",
       "properties": {
-        "chatdiff.reviewMode": {
+        "changetrail.reviewMode": {
           "type": "string",
           "enum": [
             "highlights",
@@ -516,14 +520,14 @@
             "Open files as an inline diff: removed lines in red and added lines in green in one column, ✓ Accept | ✕ Reject above each change."
           ],
           "default": "inlineDiff",
-          "description": "How files open from ChatDiff."
+          "description": "How files open from ChangeTrail."
         },
-        "chatdiff.autoFollowActiveChat": {
+        "changetrail.autoFollowActiveChat": {
           "type": "boolean",
           "default": true,
           "description": "Switch to the chat with the most recent activity automatically (unless one is pinned)."
         },
-        "chatdiff.groupBy": {
+        "changetrail.groupBy": {
           "type": "string",
           "enum": [
             "turn",
@@ -533,22 +537,22 @@
           "default": "turn",
           "description": "How the Changes view groups files."
         },
-        "chatdiff.hideFormatting": {
+        "changetrail.hideFormatting": {
           "type": "boolean",
           "default": true,
           "description": "Collapse files only changed by formatters (prettier, cargo fmt, …) and generated files into their own groups."
         },
-        "chatdiff.treatMyEditsAsReviewed": {
+        "changetrail.treatMyEditsAsReviewed": {
           "type": "boolean",
           "default": true,
           "description": "Changes you made yourself are not listed as pending review."
         },
-        "chatdiff.autoAdvance": {
+        "changetrail.autoAdvance": {
           "type": "boolean",
           "default": true,
           "description": "After Accept/Reject, move to the next change."
         },
-        "chatdiff.secretGlobs": {
+        "changetrail.secretGlobs": {
           "type": "array",
           "items": {
             "type": "string"
@@ -568,43 +572,43 @@
           ],
           "description": "Files whose content is never stored (they are still listed)."
         },
-        "chatdiff.maxFileSizeMB": {
+        "changetrail.maxFileSizeMB": {
           "type": "number",
           "default": 5,
           "minimum": 1,
           "description": "Files larger than this are listed without storing content."
         },
-        "chatdiff.retentionDays": {
+        "changetrail.retentionDays": {
           "type": "number",
           "default": 30,
           "minimum": 1,
           "description": "Delete recorded chats older than this."
         },
-        "chatdiff.injectRejectNotes": {
+        "changetrail.injectRejectNotes": {
           "type": "boolean",
           "default": false,
           "description": "Tell Claude, on your next prompt, which of its changes you rejected so it does not re-apply them."
         },
-        "chatdiff.storePrompts": {
+        "changetrail.storePrompts": {
           "type": "boolean",
           "default": true,
           "description": "Store your prompts (truncated to 2,000 characters) to label turns."
         },
-        "chatdiff.quickDiff": {
+        "changetrail.quickDiff": {
           "type": "boolean",
           "default": false,
           "description": "Also show chat changes in the editor gutter through the SCM quick diff (next to Git's)."
         },
-        "chatdiff.pluginMarketplace": {
+        "changetrail.pluginMarketplace": {
           "type": "string",
           "default": "",
-          "description": "Claude Code plugin marketplace that hosts ChatDiff (e.g. owner/chatdiff). When set, \"Install recorder\" opens Claude Code's plugin dialog."
+          "description": "Claude Code plugin marketplace that hosts ChangeTrail (e.g. owner/changetrail). When set, \"Install recorder\" opens Claude Code's plugin dialog."
         }
       }
     },
     "colors": [
       {
-        "id": "chatdiff.addedLineBackground",
+        "id": "changetrail.addedLineBackground",
         "description": "Background of lines a chat added or changed.",
         "defaults": {
           "dark": "diffEditor.insertedLineBackground",
@@ -614,7 +618,7 @@
         }
       },
       {
-        "id": "chatdiff.removedForeground",
+        "id": "changetrail.removedForeground",
         "description": "Marker for lines a chat removed.",
         "defaults": {
           "dark": "editorGutter.deletedBackground",
@@ -624,7 +628,7 @@
         }
       },
       {
-        "id": "chatdiff.addedGutter",
+        "id": "changetrail.addedGutter",
         "description": "Gutter bar for lines a chat added or changed.",
         "defaults": {
           "dark": "editorGutter.addedBackground",
@@ -634,7 +638,7 @@
         }
       },
       {
-        "id": "chatdiff.fileBadgeForeground",
+        "id": "changetrail.fileBadgeForeground",
         "description": "Explorer and tab color of files the active chat changed.",
         "defaults": {
           "dark": "gitDecoration.modifiedResourceForeground",
@@ -650,15 +654,19 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Arpitpatidar00/chatdiff.git"
+    "url": "https://github.com/Arpitpatidar00/changetrail.git"
   },
-  "homepage": "https://github.com/Arpitpatidar00/chatdiff#readme",
+  "homepage": "https://github.com/Arpitpatidar00/changetrail#readme",
   "bugs": {
-    "url": "https://github.com/Arpitpatidar00/chatdiff/issues"
+    "url": "https://github.com/Arpitpatidar00/changetrail/issues"
   },
   "devDependencies": {
     "@types/vscode": "1.94.0",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1"
+  },
+  "galleryBanner": {
+    "color": "#1e1e1e",
+    "theme": "dark"
   }
 }

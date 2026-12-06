@@ -13,7 +13,7 @@ afterEach(() => {
 
 /** Applies the patch with real `git apply` and returns the resulting bytes. */
 function gitApply(oldText: string | null, newText: string | null, file = 'f.txt'): string | null {
-  const dir = mkdtempSync(path.join(tmpdir(), 'chatdiff-patch-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'changetrail-patch-'));
   dirs.push(dir);
   const env = cleanGitEnv();
   spawnSync('git', ['init', '-q'], { cwd: dir, env });

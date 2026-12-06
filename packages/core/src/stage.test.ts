@@ -23,7 +23,7 @@ const write = (p: string, t: string) => writeFileSync(path.join(root, p), t);
 const staged = (p: string) => git('show', `:${p}`);
 
 beforeEach(() => {
-  root = mkdtempSync(path.join(tmpdir(), 'chatdiff-stage-'));
+  root = mkdtempSync(path.join(tmpdir(), 'changetrail-stage-'));
   git('init', '-q');
   write('a.txt', 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n');
   git('add', '-A');

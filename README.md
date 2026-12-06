@@ -1,13 +1,13 @@
-# ChatDiff
+# ChangeTrail
 
 Per-chat change review for Claude Code. For every chat, see exactly what it changed, grouped by prompt, and accept or reject it inline in VS Code (and its forks).
 
 ```
-Claude Code ──hooks──▶ recorder (plugin) ──▶ ~/.chatdiff store (shadow git + events) ──▶ VS Code extension · chatdiff CLI
+Claude Code ──hooks──▶ recorder (plugin) ──▶ ~/.changetrail store (shadow git + events) ──▶ VS Code extension · changetrail CLI
 ```
 
 - **Recorder** (`plugin/`): a Claude Code plugin. One short Node process per hook event stores file contents in a private shadow git repo. It never blocks Claude, prints nothing, and never writes to your project's `.git`.
-- **CLI** (`chatdiff`): `sessions`, `files`, `diff`, `log`, `export --md`, `doctor`, `pause`/`resume`, `gc`.
+- **CLI** (`changetrail`): `sessions`, `files`, `diff`, `log`, `export --md`, `doctor`, `pause`/`resume`, `gc`.
 - **Extension** (`packages/vscode`): Sessions, Changes, Timeline and Tasks views; highlights + CodeLens + hover; inline diff; walkthrough; provenance; "Claude chat" Source Control with stage/commit of only this chat; Markdown export; Ask Claude.
 
 See [`packages/vscode/README.md`](packages/vscode/README.md) for the user guide, [`docs/PLAN.md`](docs/PLAN.md) for the plan, [`docs/ADR-001-architecture.md`](docs/ADR-001-architecture.md) for the decisions and Phase 0 findings, and [`docs/perf-baseline.md`](docs/perf-baseline.md) for the numbers.
@@ -21,16 +21,16 @@ pnpm build                                   # plugin/dist/recorder.cjs, CLI, ex
 # 1. Record: load the plugin for one Claude Code session…
 claude --plugin-dir ./plugin
 #    …or install it for every session:
-#    /plugin marketplace add Arpitpatidar00/chatdiff   (or a local path)
-#    /plugin install chatdiff@chatdiff
+#    /plugin marketplace add Arpitpatidar00/changetrail   (or a local path)
+#    /plugin install changetrail@changetrail
 
 # 2. Look from the terminal (in the project you chatted in)
-node packages/cli/dist/chatdiff.cjs files
-node packages/cli/dist/chatdiff.cjs log
+node packages/cli/dist/changetrail.cjs files
+node packages/cli/dist/changetrail.cjs log
 
 # 3. Review in VS Code
 pnpm package:vsix
-code --install-extension dist/chatdiff-0.2.1.vsix
+code --install-extension dist/changetrail-0.3.0.vsix
 ```
 
 ## Layout
@@ -38,7 +38,7 @@ code --install-extension dist/chatdiff-0.2.1.vsix
 ```
 packages/core       store, schema, lock, shadow git, diff/hunks, provenance, patch, staging
 packages/recorder   hook entry → bundled plugin/dist/recorder.cjs (zero runtime deps)
-packages/cli        chatdiff sessions|files|diff|log|export|doctor
+packages/cli        changetrail sessions|files|diff|log|export|doctor
 packages/vscode     the extension (views, editor review, SCM, walkthrough, setup)
 plugin/             .claude-plugin/plugin.json · hooks/hooks.json · dist/recorder.cjs
 .claude-plugin/     marketplace.json (enables /plugin marketplace add)

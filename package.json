@@ -1,7 +1,7 @@
 {
-  "name": "chatdiff-monorepo",
+  "name": "changetrail-monorepo",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Per-chat change review for Claude Code",
   "license": "MIT",
   "type": "module",
@@ -18,10 +18,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "bench": "node scripts/bench.mjs",
-    "package:vsix": "node scripts/build.mjs && mkdir -p dist && cd packages/vscode && node_modules/.bin/vsce package --no-dependencies -o ../../dist/chatdiff-$npm_package_version.vsix",
+    "package:vsix": "node scripts/build.mjs && mkdir -p dist && cd packages/vscode && node_modules/.bin/vsce package --no-dependencies -o ../../dist/changetrail-$npm_package_version.vsix",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "test:integration": "node scripts/build.mjs && node packages/vscode/test/runTest.mjs",
-    "demo": "node scripts/build.mjs && CHATDIFF_SUITE=demo/index.cjs DEMO_HOLD_MS=600000 node packages/vscode/test/runTest.mjs"
+    "demo": "node scripts/build.mjs && CHANGETRAIL_SUITE=demo/index.cjs DEMO_HOLD_MS=600000 node packages/vscode/test/runTest.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

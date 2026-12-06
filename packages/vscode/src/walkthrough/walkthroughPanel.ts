@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { isClaudeOrigin, lineContent, sessionTitle, truncate } from '@chatdiff/core';
+import { isClaudeOrigin, lineContent, sessionTitle, truncate } from '@changetrail/core';
 import type { ChatModel, FileState, PendingHunk } from '../model/chatModel';
 import type { ReviewService } from '../review/reviewService';
 import { chipText, hunkLineRange } from '../editor/decorations';
@@ -71,12 +71,12 @@ export class WalkthroughPanel implements vscode.Disposable {
   ) {
     const media = vscode.Uri.joinPath(ctx.extensionUri, 'media');
     this.panel = vscode.window.createWebviewPanel(
-      'chatdiff.walkthrough',
-      'ChatDiff Walkthrough',
+      'changetrail.walkthrough',
+      'ChangeTrail Walkthrough',
       { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false },
       { enableScripts: true, localResourceRoots: [media], retainContextWhenHidden: false },
     );
-    this.panel.iconPath = vscode.Uri.joinPath(media, 'chatdiff.svg');
+    this.panel.iconPath = vscode.Uri.joinPath(media, 'changetrail.svg');
     this.panel.webview.html = this.html(media);
     this.subs.push(
       this.panel.onDidDispose(() => this.dispose()),
@@ -101,7 +101,7 @@ export class WalkthroughPanel implements vscode.Disposable {
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${css}">
-<title>ChatDiff Walkthrough</title>
+<title>ChangeTrail Walkthrough</title>
 </head>
 <body>
 <main id="app" aria-live="polite"><p class="muted">Loading…</p></main>

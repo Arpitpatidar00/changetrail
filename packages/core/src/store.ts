@@ -37,7 +37,7 @@ export interface WorkspaceInfo {
   createdAt: string;
 }
 
-/** Everything ChatDiff stores for one project root. */
+/** Everything ChangeTrail stores for one project root. */
 export class WorkspaceStore {
   readonly root: string;
   readonly dir: string;
@@ -156,7 +156,7 @@ export class WorkspaceStore {
 
   /** Pins every live session's blobs, drops refs of deleted sessions, then gc. */
   collectGarbage(): void {
-    const prefix = 'refs/chatdiff/sessions/';
+    const prefix = 'refs/changetrail/sessions/';
     const live = new Set(this.sessionIds());
     for (const ref of this.git.listRefs(prefix)) {
       if (!live.has(ref.slice(prefix.length))) this.git.dropRef(ref);

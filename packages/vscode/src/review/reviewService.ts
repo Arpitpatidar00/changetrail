@@ -10,7 +10,7 @@ import {
   withEol,
   type Rejection,
   type ReviewState,
-} from '@chatdiff/core';
+} from '@changetrail/core';
 import type { ChatModel, FileState, PendingHunk } from '../model/chatModel';
 import { log } from '../util/log';
 
@@ -26,7 +26,7 @@ export class ReviewService {
   private ensureTrusted(): boolean {
     if (vscode.workspace.isTrusted) return true;
     void vscode.window.showWarningMessage(
-      'ChatDiff: review actions that change files are disabled in untrusted workspaces.',
+      'ChangeTrail: review actions that change files are disabled in untrusted workspaces.',
     );
     return false;
   }
@@ -57,7 +57,7 @@ export class ReviewService {
     const ph = file?.pending.find((p) => p.id === hunkId);
     if (!file || !ph) {
       void vscode.window.setStatusBarMessage(
-        'ChatDiff: that change moved; the view is up to date now.',
+        'ChangeTrail: that change moved; the view is up to date now.',
         3000,
       );
       return undefined;
@@ -92,7 +92,7 @@ export class ReviewService {
     const { file, ph } = found;
     if (file.liveText === null) {
       void vscode.window.showInformationMessage(
-        'ChatDiff: this file no longer exists. Use "Reject file" to restore it.',
+        'ChangeTrail: this file no longer exists. Use "Reject file" to restore it.',
       );
       return false;
     }
@@ -115,7 +115,7 @@ export class ReviewService {
       replacement,
     );
     if (!(await vscode.workspace.applyEdit(edit))) {
-      void vscode.window.showErrorMessage('ChatDiff: could not apply the reject edit.');
+      void vscode.window.showErrorMessage('ChangeTrail: could not apply the reject edit.');
       return false;
     }
     if (!wasDirty) await doc.save();
@@ -155,8 +155,8 @@ export class ReviewService {
     if (!f.restorable) {
       void vscode.window.showWarningMessage(
         f.content
-          ? `ChatDiff: the content of ${path.basename(f.entry.path)} was not stored (${f.content}), so it cannot be restored.`
-          : 'ChatDiff: nothing to restore.',
+          ? `ChangeTrail: the content of ${path.basename(f.entry.path)} was not stored (${f.content}), so it cannot be restored.`
+          : 'ChangeTrail: nothing to restore.',
       );
       return false;
     }
@@ -195,7 +195,7 @@ export class ReviewService {
     } catch (err) {
       log.error(`Reject file ${f.entry.path}`, err);
       void vscode.window.showErrorMessage(
-        `ChatDiff: could not restore ${name}: ${(err as Error).message}`,
+        `ChangeTrail: could not restore ${name}: ${(err as Error).message}`,
       );
       return false;
     }

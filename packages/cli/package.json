@@ -1,12 +1,12 @@
 {
-  "name": "@chatdiff/cli",
-  "version": "0.2.1",
+  "name": "@changetrail/cli",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "bin": {
-    "chatdiff": "dist/chatdiff.cjs"
+    "changetrail": "dist/changetrail.cjs"
   },
   "dependencies": {
-    "@chatdiff/core": "workspace:*"
+    "@changetrail/core": "workspace:*"
   }
 }

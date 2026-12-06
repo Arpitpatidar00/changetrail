@@ -1,11 +1,11 @@
 import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import * as vscode from 'vscode';
-import { gitToplevel, safeRealpath, WorkspaceStore, type SessionMeta } from '@chatdiff/core';
+import { gitToplevel, safeRealpath, WorkspaceStore, type SessionMeta } from '@changetrail/core';
 import { BlobService } from './blobs';
 import { log } from '../util/log';
 
-/** One project root with a ChatDiff store (a workspace folder or its git toplevel). */
+/** One project root with a ChangeTrail store (a workspace folder or its git toplevel). */
 export class RootStore implements vscode.Disposable {
   readonly store: WorkspaceStore;
   readonly blobs: BlobService;

@@ -9,10 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { RECORDER_FILE } from '@chatdiff/core';
+import { RECORDER_FILE } from '@changetrail/core';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dir = mkdtempSync(path.join(tmpdir(), 'chatdiff-bundle-'));
+const dir = mkdtempSync(path.join(tmpdir(), 'changetrail-bundle-'));
 const script = path.join(dir, 'dist', RECORDER_FILE);
 
 beforeAll(async () => {
@@ -25,7 +25,7 @@ beforeAll(async () => {
     format: 'cjs',
     target: 'node20',
     logLevel: 'silent',
-    alias: { '@chatdiff/core': path.join(here, '../../core/src/index.ts') },
+    alias: { '@changetrail/core': path.join(here, '../../core/src/index.ts') },
   });
 }, 30_000);
 
@@ -50,7 +50,7 @@ describe('bundled recorder', () => {
         hook_event_name: 'SessionStart',
         source: 'startup',
       }),
-      env: { ...process.env, CHATDIFF_HOME: home, CLAUDE_PROJECT_DIR: project },
+      env: { ...process.env, CHANGETRAIL_HOME: home, CLAUDE_PROJECT_DIR: project },
     });
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('');

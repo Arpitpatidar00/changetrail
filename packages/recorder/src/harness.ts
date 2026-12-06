@@ -15,7 +15,7 @@ import {
   WorkspaceStore,
   type FileDiff,
   type SessionView,
-} from '@chatdiff/core';
+} from '@changetrail/core';
 import { parseHookInput } from './payload.js';
 import { handle, type HandleResult } from './recorder.js';
 
@@ -37,14 +37,14 @@ export class Harness {
 
   constructor(opts: HarnessOptions = {}) {
     this.ownsDirs = !opts.home;
-    this.home = opts.home ?? mkdtempSync(path.join(tmpdir(), 'chatdiff-h-home-'));
-    this.root = safeRealpath(opts.root ?? mkdtempSync(path.join(tmpdir(), 'chatdiff-h-root-')));
+    this.home = opts.home ?? mkdtempSync(path.join(tmpdir(), 'changetrail-h-home-'));
+    this.root = safeRealpath(opts.root ?? mkdtempSync(path.join(tmpdir(), 'changetrail-h-root-')));
     this.sessionId = opts.sessionId ?? `sess-${++seq}`;
     if (opts.git !== false && !opts.root) this.sh('git', ['init', '-q']);
   }
 
   get env(): NodeJS.ProcessEnv {
-    return { CHATDIFF_HOME: this.home, CLAUDE_PROJECT_DIR: this.root };
+    return { CHANGETRAIL_HOME: this.home, CLAUDE_PROJECT_DIR: this.root };
   }
 
   get ws(): WorkspaceStore {

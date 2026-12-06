@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { TaskItem } from '@chatdiff/core';
+import type { TaskItem } from '@changetrail/core';
 import type { ChatModel } from '../model/chatModel';
 
 /** Claude's checklist (TaskCreate/TaskUpdate or TodoWrite) for the active chat. */
@@ -10,7 +10,7 @@ export class TasksView implements vscode.TreeDataProvider<TaskItem>, vscode.Disp
   private readonly sub: vscode.Disposable;
 
   constructor(private readonly model: ChatModel) {
-    this.view = vscode.window.createTreeView('chatdiff.tasks', { treeDataProvider: this });
+    this.view = vscode.window.createTreeView('changetrail.tasks', { treeDataProvider: this });
     this.sub = model.onDidChange(() => {
       const tasks = model.active?.view.tasks ?? [];
       const done = tasks.filter((t) => t.status === 'completed').length;

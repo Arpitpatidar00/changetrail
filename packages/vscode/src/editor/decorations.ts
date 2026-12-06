@@ -1,12 +1,12 @@
 import * as vscode from 'vscode';
-import { lineContent, originLabel, truncate, type Origin } from '@chatdiff/core';
+import { lineContent, originLabel, truncate, type Origin } from '@changetrail/core';
 import type { ChatModel, FileState, PendingHunk } from '../model/chatModel';
 import { BASE_SCHEME } from './contentProvider';
 
 const added = vscode.window.createTextEditorDecorationType({
   isWholeLine: true,
-  backgroundColor: new vscode.ThemeColor('chatdiff.addedLineBackground'),
-  overviewRulerColor: new vscode.ThemeColor('chatdiff.addedGutter'),
+  backgroundColor: new vscode.ThemeColor('changetrail.addedLineBackground'),
+  overviewRulerColor: new vscode.ThemeColor('changetrail.addedGutter'),
   overviewRulerLane: vscode.OverviewRulerLane.Left,
 });
 
@@ -14,8 +14,8 @@ const removedAbove = vscode.window.createTextEditorDecorationType({
   isWholeLine: true,
   borderWidth: '2px 0 0 0',
   borderStyle: 'solid',
-  borderColor: new vscode.ThemeColor('chatdiff.removedForeground'),
-  overviewRulerColor: new vscode.ThemeColor('chatdiff.removedForeground'),
+  borderColor: new vscode.ThemeColor('changetrail.removedForeground'),
+  overviewRulerColor: new vscode.ThemeColor('changetrail.removedForeground'),
   overviewRulerLane: vscode.OverviewRulerLane.Left,
 });
 
@@ -23,8 +23,8 @@ const removedBelow = vscode.window.createTextEditorDecorationType({
   isWholeLine: true,
   borderWidth: '0 0 2px 0',
   borderStyle: 'solid',
-  borderColor: new vscode.ThemeColor('chatdiff.removedForeground'),
-  overviewRulerColor: new vscode.ThemeColor('chatdiff.removedForeground'),
+  borderColor: new vscode.ThemeColor('changetrail.removedForeground'),
+  overviewRulerColor: new vscode.ThemeColor('changetrail.removedForeground'),
   overviewRulerLane: vscode.OverviewRulerLane.Left,
 });
 
@@ -88,7 +88,7 @@ export class DecorationController implements vscode.Disposable, vscode.HoverProv
     const f = ed && this.model.fileForUri(ed.document.uri);
     void vscode.commands.executeCommand(
       'setContext',
-      'chatdiff.editorHasChanges',
+      'changetrail.editorHasChanges',
       !!f && f.pending.length > 0,
     );
   }
@@ -136,7 +136,7 @@ export class DecorationController implements vscode.Disposable, vscode.HoverProv
           renderOptions: {
             after: {
               contentText: `  ⌫ ${removedSummary(ph)}`,
-              color: new vscode.ThemeColor('chatdiff.removedForeground'),
+              color: new vscode.ThemeColor('changetrail.removedForeground'),
               fontStyle: 'italic',
             },
           },
@@ -177,16 +177,16 @@ export function hoverMarkdown(
   const md = new vscode.MarkdownString(undefined, true);
   md.isTrusted = {
     enabledCommands: [
-      'chatdiff.acceptChange',
-      'chatdiff.rejectChange',
-      'chatdiff.showOriginal',
-      'chatdiff.askClaude',
+      'changetrail.acceptChange',
+      'changetrail.rejectChange',
+      'changetrail.showOriginal',
+      'changetrail.askClaude',
     ],
   };
   md.supportHtml = false;
   const chips = chipText(ph.origins, true);
   md.appendMarkdown(
-    `**ChatDiff** · change ${idx + 1} of ${f.pending.length}${chips ? ` · ${chips}` : ''}\n\n`,
+    `**ChangeTrail** · change ${idx + 1} of ${f.pending.length}${chips ? ` · ${chips}` : ''}\n\n`,
   );
   if (ph.hunk.oldLines > 0) {
     md.appendMarkdown(ph.hunk.newLines > 0 ? 'Replaced:\n' : 'Removed:\n');
@@ -200,7 +200,7 @@ export function hoverMarkdown(
   }
   const args = encodeURIComponent(JSON.stringify([doc.uri.toString(), ph.id, doc.version]));
   md.appendMarkdown(
-    `\n[$(check) Accept](command:chatdiff.acceptChange?${args}) · [$(close) Reject](command:chatdiff.rejectChange?${args}) · [↺ Original](command:chatdiff.showOriginal?${args}) · [$(comment-discussion) Ask Claude](command:chatdiff.askClaude?${args})`,
+    `\n[$(check) Accept](command:changetrail.acceptChange?${args}) · [$(close) Reject](command:changetrail.rejectChange?${args}) · [↺ Original](command:changetrail.showOriginal?${args}) · [$(comment-discussion) Ask Claude](command:changetrail.askClaude?${args})`,
   );
   return md;
 }

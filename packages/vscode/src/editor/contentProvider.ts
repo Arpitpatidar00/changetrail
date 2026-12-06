@@ -1,12 +1,12 @@
 import * as vscode from 'vscode';
-import { stripBom, type Blob } from '@chatdiff/core';
+import { stripBom, type Blob } from '@changetrail/core';
 import type { ChatModel } from '../model/chatModel';
 import type { Workspaces } from '../store/workspaces';
 
-/** Read-only blob at a given sha: `chatdiff-blob:/abs/path/file.ts?root=…&sha=…`. */
-export const BLOB_SCHEME = 'chatdiff-blob';
-/** Live review base of a chat file (updates on accept): `chatdiff-base:/abs/path/file.ts`. */
-export const BASE_SCHEME = 'chatdiff-base';
+/** Read-only blob at a given sha: `changetrail-blob:/abs/path/file.ts?root=…&sha=…`. */
+export const BLOB_SCHEME = 'changetrail-blob';
+/** Live review base of a chat file (updates on accept): `changetrail-base:/abs/path/file.ts`. */
+export const BASE_SCHEME = 'changetrail-base';
 
 export function blobUri(absPath: string, root: string, sha: Blob, label: string): vscode.Uri {
   const q = new URLSearchParams({ root, sha: sha ?? '', label });

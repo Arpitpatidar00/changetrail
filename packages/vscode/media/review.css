@@ -1,4 +1,4 @@
-/* ChatDiff review card. Only VS Code theme variables, so it follows any
+/* ChangeTrail review card. Only VS Code theme variables, so it follows any
    theme (light, dark, high contrast) the same way the built-in views do. */
 :root {
   --added: var(--vscode-gitDecoration-addedResourceForeground, #73c991);

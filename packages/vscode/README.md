@@ -1,6 +1,6 @@
-# ChatDiff: review Claude Code changes per chat
+# ChangeTrail: review Claude Code changes per chat
 
-In Auto or Accept-edits mode, Claude Code edits many files quickly, and `git status` mixes them with everything else you have uncommitted. ChatDiff shows **exactly what one chat changed**, grouped by the prompt that changed it, and lets you **accept or reject each change inline**.
+In Auto or Accept-edits mode, Claude Code edits many files quickly, and `git status` mixes them with everything else you have uncommitted. ChangeTrail shows **exactly what one chat changed**, grouped by the prompt that changed it, and lets you **accept or reject each change inline**.
 
 - **Only this chat's files.** Your earlier edits and unrelated changes are excluded, even with thousands of other uncommitted files.
 - **Grouped by prompt.** Each turn shows your prompt, Claude's end-of-turn summary, and the files it touched.
@@ -12,29 +12,29 @@ In Auto or Accept-edits mode, Claude Code edits many files quickly, and `git sta
 ## Getting started
 
 1. Install this extension.
-2. Install the recorder: run **ChatDiff: Install recorder**. Either option works:
+2. Install the recorder: run **ChangeTrail: Install recorder**. Either option works:
    - **Register hooks in `~/.claude/settings.json`**: works in the terminal, the VS Code panel and the Desktop app. The file is backed up first, and your other hooks are kept.
-   - **The Claude Code plugin**: in Claude Code, run `/plugin marketplace add Arpitpatidar00/chatdiff`, then `/plugin install chatdiff@chatdiff`.
-3. Start a Claude Code chat in this folder. The ChatDiff view fills in as Claude works.
+   - **The Claude Code plugin**: in Claude Code, run `/plugin marketplace add Arpitpatidar00/changetrail`, then `/plugin install changetrail@changetrail`.
+3. Start a Claude Code chat in this folder. The ChangeTrail view fills in as Claude works.
 
 Requirements: Claude Code, Node.js ≥ 20 and git ≥ 2.37 on your machine.
 
 ## How it works
 
-A small recorder runs on Claude Code's hook events. Just before each Edit, Write or NotebookEdit, and around each Bash command, it saves the file contents into a **private shadow git repository** under `~/.chatdiff`. Your project's `.git` is never touched. Per chat, it remembers each file's content from just before Claude first touched it (the baseline). The chat's diff is **baseline → the file now**.
+A small recorder runs on Claude Code's hook events. Just before each Edit, Write or NotebookEdit, and around each Bash command, it saves the file contents into a **private shadow git repository** under `~/.changetrail`. Your project's `.git` is never touched. Per chat, it remembers each file's content from just before Claude first touched it (the baseline). The chat's diff is **baseline → the file now**.
 
 The recorder always exits successfully and prints nothing, so it can never block Claude.
 
 ## Review modes
 
-| Mode                      | What opening a file does                                                                                                                                                                                                                                       |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Inline diff** (default) | Opens a one-column diff: removed lines in red, added lines in green, `✓ Accept \| ✕ Reject` above each change. Accepted changes disappear live. ChatDiff asks once before turning on the two diff settings this needs, and restores them when you switch back. |
-| **Highlights**            | Opens the file normally. Added and changed lines get a green background, removed lines get a red marker (hover to see them), and Accept/Reject appear above each change.                                                                                       |
+| Mode                      | What opening a file does                                                                                                                                                                                                                                          |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Inline diff** (default) | Opens a one-column diff: removed lines in red, added lines in green, `✓ Accept \| ✕ Reject` above each change. Accepted changes disappear live. ChangeTrail asks once before turning on the two diff settings this needs, and restores them when you switch back. |
+| **Highlights**            | Opens the file normally. Added and changed lines get a green background, removed lines get a red marker (hover to see them), and Accept/Reject appear above each change.                                                                                          |
 
-The **Review** card at the top of the ChatDiff sidebar sums up the chat (`N files changed +A −R`), lists each file with its line counts (hover a row for Accept / Reject), and has **Reject all** and **Accept all**. Accept file, Reject file and previous/next change are also in the editor title bar.
+The **Review** card at the top of the ChangeTrail sidebar sums up the chat (`N files changed +A −R`), lists each file with its line counts (hover a row for Accept / Reject), and has **Reject all** and **Accept all**. Accept file, Reject file and previous/next change are also in the editor title bar.
 
-Toggle with **ChatDiff: Toggle highlights / inline diff** or the editor title button.
+Toggle with **ChangeTrail: Toggle highlights / inline diff** or the editor title button.
 
 ## Keyboard
 
@@ -49,28 +49,28 @@ All shortcuts start with the chord `Ctrl+;` (`Cmd+;` on macOS):
 
 ## Settings
 
-| Setting                           | Default            |                                                                                          |
-| --------------------------------- | ------------------ | ---------------------------------------------------------------------------------------- |
-| `chatdiff.reviewMode`             | `highlights`       | `highlights` or `inlineDiff`                                                             |
-| `chatdiff.autoFollowActiveChat`   | `true`             | Follow the most recently active chat unless one is pinned                                |
-| `chatdiff.groupBy`                | `turn`             | `turn`, `folder` or `flat`                                                               |
-| `chatdiff.hideFormatting`         | `true`             | Collapse formatter-only (prettier, cargo fmt…) and generated files into their own groups |
-| `chatdiff.treatMyEditsAsReviewed` | `true`             | Your own edits to a chat's files are not listed as pending                               |
-| `chatdiff.autoAdvance`            | `true`             | Jump to the next change after Accept/Reject                                              |
-| `chatdiff.secretGlobs`            | `.env`, `*.pem`, … | Content is never stored (files are still listed)                                         |
-| `chatdiff.maxFileSizeMB`          | `5`                | Larger files are listed without content                                                  |
-| `chatdiff.retentionDays`          | `30`               | Recorded chats older than this are deleted                                               |
-| `chatdiff.injectRejectNotes`      | `false`            | On your next prompt, tell Claude which changes you rejected so it does not re-apply them |
-| `chatdiff.storePrompts`           | `true`             | Store prompts (truncated) to label turns                                                 |
-| `chatdiff.quickDiff`              | `false`            | Also show chat changes in the gutter through SCM quick diff                              |
+| Setting                              | Default            |                                                                                          |
+| ------------------------------------ | ------------------ | ---------------------------------------------------------------------------------------- |
+| `changetrail.reviewMode`             | `highlights`       | `highlights` or `inlineDiff`                                                             |
+| `changetrail.autoFollowActiveChat`   | `true`             | Follow the most recently active chat unless one is pinned                                |
+| `changetrail.groupBy`                | `turn`             | `turn`, `folder` or `flat`                                                               |
+| `changetrail.hideFormatting`         | `true`             | Collapse formatter-only (prettier, cargo fmt…) and generated files into their own groups |
+| `changetrail.treatMyEditsAsReviewed` | `true`             | Your own edits to a chat's files are not listed as pending                               |
+| `changetrail.autoAdvance`            | `true`             | Jump to the next change after Accept/Reject                                              |
+| `changetrail.secretGlobs`            | `.env`, `*.pem`, … | Content is never stored (files are still listed)                                         |
+| `changetrail.maxFileSizeMB`          | `5`                | Larger files are listed without content                                                  |
+| `changetrail.retentionDays`          | `30`               | Recorded chats older than this are deleted                                               |
+| `changetrail.injectRejectNotes`      | `false`            | On your next prompt, tell Claude which changes you rejected so it does not re-apply them |
+| `changetrail.storePrompts`           | `true`             | Store prompts (truncated) to label turns                                                 |
+| `changetrail.quickDiff`              | `false`            | Also show chat changes in the gutter through SCM quick diff                              |
 
 ## Privacy
 
-Everything stays on your machine in `~/.chatdiff` (directories `0700`, files `0600`). There is no network access and no telemetry. Secret files (`.env*`, keys) are listed but their content is never stored. Recorded chats are deleted after 30 days.
+Everything stays on your machine in `~/.changetrail` (directories `0700`, files `0600`). There is no network access and no telemetry. Secret files (`.env*`, keys) are listed but their content is never stored. Recorded chats are deleted after 30 days.
 
 ## Troubleshooting
 
-- **Nothing shows up.** Run **ChatDiff: Doctor**. In Claude Code, `/hooks` shows whether the recorder hooks are registered. Hooks load when a chat starts, so start a new chat after installing.
+- **Nothing shows up.** Run **ChangeTrail: Doctor**. In Claude Code, `/hooks` shows whether the recorder hooks are registered. Hooks load when a chat starts, so start a new chat after installing.
 - **"node not found."** Editors launched from the Dock have a minimal `PATH`. Install recorder writes an absolute path to `node`; Doctor shows which one is used.
-- **A chat edited a file you were also editing.** Your edits are kept separate (they appear as _You_ in the change chips). "Reject file" restores the content from before the chat, which discards your later edits too; ChatDiff warns you first.
+- **A chat edited a file you were also editing.** Your edits are kept separate (they appear as _You_ in the change chips). "Reject file" restores the content from before the chat, which discards your later edits too; ChangeTrail warns you first.
 - **Limits.** Changes made by a command running in the background after it returned, and edits you type while a long Bash command runs, are attributed to that command.

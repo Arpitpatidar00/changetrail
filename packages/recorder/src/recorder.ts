@@ -24,7 +24,7 @@ import {
   type SessionSource,
   type SessionState,
   type SessionStore,
-} from '@chatdiff/core';
+} from '@changetrail/core';
 import {
   FILE_TOOLS,
   SHELL_TOOLS,
@@ -244,7 +244,7 @@ export function rejectNotes(session: SessionStore, state: SessionState): string 
   state.injectedUpTo = rejections.length;
   if (fresh.length === 0) return undefined;
   const lines = [
-    'ChatDiff: the user reviewed your earlier changes and reverted some of them. Do not re-apply these unless asked:',
+    'ChangeTrail: the user reviewed your earlier changes and reverted some of them. Do not re-apply these unless asked:',
   ];
   for (const r of fresh) {
     const span = r.restored.split('\n').length - 1 || 1;
@@ -278,7 +278,7 @@ function placeholderBlob(ctx: Ctx, abs: string, flag: ContentFlag): Blob {
     return null;
   }
   return ctx.ws.git.hashBytes(
-    `chatdiff: content not stored (${flag})\nsize: ${size}\nsha256: ${digest}\n`,
+    `changetrail: content not stored (${flag})\nsize: ${size}\nsha256: ${digest}\n`,
   );
 }
 

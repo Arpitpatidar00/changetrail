@@ -7,7 +7,7 @@ import {
   selfTestRecorder,
   sessionTitle,
   storeHome,
-} from '@chatdiff/core';
+} from '@changetrail/core';
 import type { Workspaces } from '../store/workspaces';
 import {
   claudeDir,
@@ -29,7 +29,7 @@ interface Check {
 
 export async function runDoctor(workspaces: Workspaces): Promise<void> {
   const checks = await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: 'ChatDiff Doctor' },
+    { location: vscode.ProgressLocation.Notification, title: 'ChangeTrail Doctor' },
     () => collect(workspaces),
   );
   const lines = checks.map(
@@ -37,7 +37,7 @@ export async function runDoctor(workspaces: Workspaces): Promise<void> {
       `${c.ok === true ? '✓' : c.ok === 'warn' ? '!' : '✗'} ${c.label}${c.fix ? `\n    → ${c.fix}` : ''}`,
   );
   const report = [
-    `ChatDiff Doctor · ${new Date().toISOString()}`,
+    `ChangeTrail Doctor · ${new Date().toISOString()}`,
     `VS Code ${vscode.version} (${vscode.env.appName}, ${vscode.env.uriScheme}) · ${process.platform}`,
     ...lines,
   ].join('\n');
@@ -45,10 +45,10 @@ export async function runDoctor(workspaces: Workspaces): Promise<void> {
   const bad = checks.filter((c) => c.ok === false).length;
   const warn = checks.filter((c) => c.ok === 'warn').length;
   const msg = bad
-    ? `ChatDiff Doctor: ${bad} problem${bad === 1 ? '' : 's'} found.`
+    ? `ChangeTrail Doctor: ${bad} problem${bad === 1 ? '' : 's'} found.`
     : warn
-      ? `ChatDiff Doctor: OK with ${warn} warning${warn === 1 ? '' : 's'}.`
-      : 'ChatDiff Doctor: everything looks good.';
+      ? `ChangeTrail Doctor: OK with ${warn} warning${warn === 1 ? '' : 's'}.`
+      : 'ChangeTrail Doctor: everything looks good.';
   const action = await (
     bad ? vscode.window.showErrorMessage : vscode.window.showInformationMessage
   )(msg, 'Show report', 'Copy diagnostics');
@@ -74,7 +74,7 @@ async function collect(workspaces: Workspaces): Promise<Check[]> {
     checks.push({
       ok: 'warn',
       label: 'Recorder registered twice (plugin + settings.json)',
-      fix: 'Events are deduplicated; remove one with "ChatDiff: Install recorder".',
+      fix: 'Events are deduplicated; remove one with "ChangeTrail: Install recorder".',
     });
   else if (reg.plugin || reg.settingsHooks)
     checks.push({
@@ -85,7 +85,7 @@ async function collect(workspaces: Workspaces): Promise<Check[]> {
     checks.push({
       ok: false,
       label: 'Recorder not registered',
-      fix: 'Run "ChatDiff: Install recorder". If you installed the plugin, check /plugin and /hooks in Claude Code.',
+      fix: 'Run "ChangeTrail: Install recorder". If you installed the plugin, check /plugin and /hooks in Claude Code.',
     });
 
   checks.push(...recorderRuns(node));
@@ -96,7 +96,7 @@ async function collect(workspaces: Workspaces): Promise<Check[]> {
     checks.push(
       major >= 20
         ? { ok: true, label: `node ${v} (${node})` }
-        : { ok: false, label: `node ${v ?? '?'} at ${node}`, fix: 'ChatDiff needs Node ≥ 20.' },
+        : { ok: false, label: `node ${v ?? '?'} at ${node}`, fix: 'ChangeTrail needs Node ≥ 20.' },
     );
   } else
     checks.push({
@@ -110,7 +110,7 @@ async function collect(workspaces: Workspaces): Promise<Check[]> {
   checks.push(
     gitOk
       ? { ok: true, label: git! }
-      : { ok: false, label: `git ${git ?? 'not found'}`, fix: 'ChatDiff needs git ≥ 2.37.' },
+      : { ok: false, label: `git ${git ?? 'not found'}`, fix: 'ChangeTrail needs git ≥ 2.37.' },
   );
 
   const home = storeHome();
@@ -127,7 +127,7 @@ async function collect(workspaces: Workspaces): Promise<Check[]> {
       checks.push({
         ok: 'warn',
         label: `Recording paused for ${root.root}`,
-        fix: 'Run "ChatDiff: Pause / resume recording".',
+        fix: 'Run "ChangeTrail: Pause / resume recording".',
       });
     const fsm = store.git.isInitialized()
       ? safeConfig(path.join(store.git.gitDir, 'config'))
@@ -182,7 +182,7 @@ function recorderRuns(node: string | undefined): Check[] {
       ? {
           ok: false,
           label: `Recorder fails to run (${script}): ${err}`,
-          fix: 'Run "ChatDiff: Install recorder" again to reinstall it.',
+          fix: 'Run "ChangeTrail: Install recorder" again to reinstall it.',
         }
       : { ok: true, label: `Recorder runs: ${script}` };
   });

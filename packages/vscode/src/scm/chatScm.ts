@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { sessionTitle, truncate } from '@chatdiff/core';
+import { sessionTitle, truncate } from '@changetrail/core';
 import type { ChatModel, FileState } from '../model/chatModel';
 import { settings } from '../util/settings';
 import { baseUri } from '../editor/contentProvider';
@@ -19,7 +19,7 @@ export class ChatScm implements vscode.Disposable, vscode.QuickDiffProvider {
     this.subs = [
       model.onDidChange(() => this.update()),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration('chatdiff.quickDiff')) this.update(true);
+        if (e.affectsConfiguration('changetrail.quickDiff')) this.update(true);
       }),
     ];
   }
@@ -32,8 +32,8 @@ export class ChatScm implements vscode.Disposable, vscode.QuickDiffProvider {
     if (this.sc && this.root === root && !recreate) return this.sc;
     this.sc?.dispose();
     this.root = root;
-    const sc = vscode.scm.createSourceControl('chatdiff', 'Claude chat', vscode.Uri.file(root));
-    sc.acceptInputCommand = { command: 'chatdiff.commitChat', title: 'Commit chat changes' };
+    const sc = vscode.scm.createSourceControl('changetrail', 'Claude chat', vscode.Uri.file(root));
+    sc.acceptInputCommand = { command: 'changetrail.commitChat', title: 'Commit chat changes' };
     if (settings().quickDiff) sc.quickDiffProvider = this;
     this.toReview = sc.createResourceGroup('toReview', 'To review');
     this.reviewed = sc.createResourceGroup('reviewed', 'Reviewed');
@@ -57,7 +57,7 @@ export class ChatScm implements vscode.Disposable, vscode.QuickDiffProvider {
     const state = (f: FileState): vscode.SourceControlResourceState => ({
       resourceUri: f.uri,
       command: {
-        command: 'chatdiff.openFile',
+        command: 'changetrail.openFile',
         title: 'Open changes',
         arguments: [f.uri.toString()],
       },

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
-import { absolutePath, sessionTitle } from '@chatdiff/core';
+import { absolutePath, sessionTitle } from '@changetrail/core';
 import type { ChatModel, FileState, PendingHunk } from './model/chatModel';
 import type { ReviewService } from './review/reviewService';
 import type { Workspaces } from './store/workspaces';
@@ -27,7 +27,7 @@ export interface Services {
   syncConfig: () => void;
 }
 
-const INLINE_CONSENT = 'chatdiff.inlineDiffConsent';
+const INLINE_CONSENT = 'changetrail.inlineDiffConsent';
 
 /** Files a menu/lens/tree argument refers to: uri string, Uri, tree node or SCM resource. */
 function filesOf(model: ChatModel, a: unknown): FileState[] {
@@ -53,7 +53,7 @@ async function revealHunk(file: FileState, ph: PendingHunk): Promise<void> {
   });
   ed.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
 }
-const SAVED_DIFF_SETTINGS = 'chatdiff.savedDiffSettings';
+const SAVED_DIFF_SETTINGS = 'changetrail.savedDiffSettings';
 
 export function registerCommands(s: Services): void {
   const { ctx, model, review, changes } = s;
@@ -90,7 +90,7 @@ export function registerCommands(s: Services): void {
   const navigate = async (dir: 1 | -1): Promise<void> => {
     const files = ordered().filter((f) => f.pending.length > 0 && !f.large && f.liveText !== null);
     if (files.length === 0) {
-      void vscode.window.setStatusBarMessage('$(check) ChatDiff: nothing left to review', 3000);
+      void vscode.window.setStatusBarMessage('$(check) ChangeTrail: nothing left to review', 3000);
       return;
     }
     const ed = vscode.window.activeTextEditor;
@@ -135,7 +135,7 @@ export function registerCommands(s: Services): void {
         {
           modal: true,
           detail:
-            'This turns on two VS Code settings for all diffs: one-column diffs (diffEditor.renderSideBySide) and diff CodeLens (diffEditor.codeLens). Switching ChatDiff to highlights mode puts them back.',
+            'This turns on two VS Code settings for all diffs: one-column diffs (diffEditor.renderSideBySide) and diff CodeLens (diffEditor.codeLens). Switching ChangeTrail to highlights mode puts them back.',
         },
         'Show inline',
         'Use highlights',
@@ -211,12 +211,12 @@ export function registerCommands(s: Services): void {
 
   const reg = (id: string, fn: (...args: never[]) => unknown) =>
     ctx.subscriptions.push(
-      vscode.commands.registerCommand(`chatdiff.${id}`, async (...args: never[]) => {
+      vscode.commands.registerCommand(`changetrail.${id}`, async (...args: never[]) => {
         try {
           await fn(...args);
         } catch (err) {
           log.error(`Command ${id}`, err);
-          void vscode.window.showErrorMessage(`ChatDiff: ${(err as Error).message}`);
+          void vscode.window.showErrorMessage(`ChangeTrail: ${(err as Error).message}`);
         }
       }),
     );
@@ -229,8 +229,8 @@ export function registerCommands(s: Services): void {
     const t = model.totals();
     void vscode.window.setStatusBarMessage(
       t.files === 0
-        ? '$(info) ChatDiff: this chat has not changed any files'
-        : `$(diff) ChatDiff: ${t.files} file${t.files === 1 ? '' : 's'}, ${t.toReview} to review`,
+        ? '$(info) ChangeTrail: this chat has not changed any files'
+        : `$(diff) ChangeTrail: ${t.files} file${t.files === 1 ? '' : 's'}, ${t.toReview} to review`,
       3000,
     );
   };
@@ -254,7 +254,7 @@ export function registerCommands(s: Services): void {
         id: '',
       };
       const pick = await vscode.window.showQuickPick([auto, ...items], {
-        title: 'ChatDiff: select chat',
+        title: 'ChangeTrail: select chat',
         matchOnDetail: true,
       });
       if (!pick) return;
@@ -314,7 +314,7 @@ export function registerCommands(s: Services): void {
     });
     await vscode.commands.executeCommand(
       'vscode.changes',
-      `ChatDiff: ${sessionTitle(active.meta, 50)}`,
+      `ChangeTrail: ${sessionTitle(active.meta, 50)}`,
       resources,
     );
   });
@@ -381,7 +381,7 @@ export function registerCommands(s: Services): void {
     const f = ed && model.fileForUri(ed.document.uri);
     if (f) await openFile(f);
     void vscode.window.setStatusBarMessage(
-      `ChatDiff: ${next === 'highlights' ? 'highlights' : 'inline diff'} mode`,
+      `ChangeTrail: ${next === 'highlights' ? 'highlights' : 'inline diff'} mode`,
       2500,
     );
   });
@@ -434,7 +434,7 @@ export function registerCommands(s: Services): void {
     }
     s.syncConfig();
     void vscode.window.showInformationMessage(
-      `ChatDiff: recording ${paused ? 'paused' : 'resumed'} for this workspace.`,
+      `ChangeTrail: recording ${paused ? 'paused' : 'resumed'} for this workspace.`,
     );
   });
 }

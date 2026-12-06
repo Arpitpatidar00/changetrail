@@ -8,6 +8,7 @@ import {
   exportMarkdown,
   gitToplevel,
   hasRecorderHooks,
+  isOurPlugin,
   pluginRecorderScripts,
   recorderEntries,
   safeRealpath,
@@ -22,7 +23,7 @@ import {
   type FileDiff,
   type RecorderEntry,
   type SessionView,
-} from '@chatdiff/core';
+} from '@changetrail/core';
 
 export interface CliIo {
   out: (s: string) => void;
@@ -38,17 +39,17 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const HELP = `chatdiff: what did this Claude Code chat change?
+const HELP = `changetrail: what did this Claude Code chat change?
 
 Usage
-  chatdiff sessions                     list chats recorded for this project
-  chatdiff files   [--session <id>]     files a chat changed, with +/−
-  chatdiff diff    [path] [--session]   unified diff (baseline → current)
-  chatdiff log     [--session <id>]     turns and steps in order
-  chatdiff export  --md [--session]     Markdown summary for a PR
-  chatdiff doctor                       check the recorder setup
-  chatdiff pause | resume               pause recording for this project
-  chatdiff gc                           compact the store now
+  changetrail sessions                     list chats recorded for this project
+  changetrail files   [--session <id>]     files a chat changed, with +/−
+  changetrail diff    [path] [--session]   unified diff (baseline → current)
+  changetrail log     [--session <id>]     turns and steps in order
+  changetrail export  --md [--session]     Markdown summary for a PR
+  changetrail doctor                       check the recorder setup
+  changetrail pause | resume               pause recording for this project
+  changetrail gc                           compact the store now
 
 Options
   --session <id|latest>   chat to show (default: latest); id prefixes work
@@ -95,7 +96,9 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         return 0;
       }
       if (sessions.length === 0) {
-        io.out(`No chats recorded for ${root}.\nRun \`chatdiff doctor\` if you expected some.\n`);
+        io.out(
+          `No chats recorded for ${root}.\nRun \`changetrail doctor\` if you expected some.\n`,
+        );
         return 0;
       }
       for (const m of sessions) {
@@ -258,7 +261,7 @@ function doctor(io: CliIo, ws: WorkspaceStore, root: string, c: Colors): number 
   const node = process.versions.node;
   if (Number(node.split('.')[0]) >= 20) ok(`node ${node} (${process.execPath})`);
   else {
-    warn(`node ${node}: ChatDiff needs ≥ 20`);
+    warn(`node ${node}: ChangeTrail needs ≥ 20`);
     problems++;
   }
 
@@ -276,7 +279,7 @@ function doctor(io: CliIo, ws: WorkspaceStore, root: string, c: Colors): number 
 
   const reg = recorderRegistrations(io.env);
   if (reg.length === 0) {
-    warn('Recorder not registered: install the plugin or run "ChatDiff: Install recorder"');
+    warn('Recorder not registered: install the plugin or run "ChangeTrail: Install recorder"');
     problems++;
   } else if (reg.length > 1)
     warn(
@@ -288,7 +291,7 @@ function doctor(io: CliIo, ws: WorkspaceStore, root: string, c: Colors): number 
     if (!err) ok(`Recorder runs: ${script}`);
     else {
       warn(
-        `Recorder fails to run (${script}): ${err}\n    → reinstall it ("ChatDiff: Install recorder")`,
+        `Recorder fails to run (${script}): ${err}\n    → reinstall it ("ChangeTrail: Install recorder")`,
       );
       problems++;
     }
@@ -303,7 +306,7 @@ function doctor(io: CliIo, ws: WorkspaceStore, root: string, c: Colors): number 
     problems++;
   }
   ok(`Project root: ${root}`);
-  if (ws.config().paused) warn('Recording is paused for this project (chatdiff resume)');
+  if (ws.config().paused) warn('Recording is paused for this project (changetrail resume)');
   const latest = ws.listSessions()[0];
   if (latest) ok(`Last event ${relTime(latest.lastEventAt)} (${sessionTitle(latest, 50)})`);
   else warn('No events recorded for this project yet');
@@ -346,9 +349,7 @@ export function recorderRegistrations(env: NodeJS.ProcessEnv): string[] {
       enabledPlugins?: Record<string, boolean>;
     };
     if (hasRecorderHooks(settings.hooks)) found.push('settings.json hooks');
-    if (
-      Object.entries(settings.enabledPlugins ?? {}).some(([k, v]) => v && k.startsWith('chatdiff@'))
-    )
+    if (Object.entries(settings.enabledPlugins ?? {}).some(([k, v]) => v && isOurPlugin(k)))
       found.push('plugin');
   } catch {
     // No settings.

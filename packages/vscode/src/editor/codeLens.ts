@@ -28,7 +28,7 @@ export class ChatCodeLensProvider implements vscode.CodeLensProvider, vscode.Dis
         new vscode.CodeLens(top, { title: '$(info) Content not stored', command: '' }),
         new vscode.CodeLens(top, {
           title: 'Accept file',
-          command: 'chatdiff.acceptFile',
+          command: 'changetrail.acceptFile',
           arguments: [uri],
         }),
       ];
@@ -36,7 +36,7 @@ export class ChatCodeLensProvider implements vscode.CodeLensProvider, vscode.Dis
       return [
         new vscode.CodeLens(top, {
           title: `$(diff) ${f.pending.length} changes · open diff (large file)`,
-          command: 'chatdiff.openDiff',
+          command: 'changetrail.openDiff',
           arguments: [uri],
         }),
       ];
@@ -50,13 +50,13 @@ export class ChatCodeLensProvider implements vscode.CodeLensProvider, vscode.Dis
       lenses.push(
         new vscode.CodeLens(at, {
           title: '$(check) Accept',
-          command: 'chatdiff.acceptChange',
+          command: 'changetrail.acceptChange',
           arguments: args,
           tooltip: `Keep this change (Ctrl/Cmd+; Y)${chips ? ` · ${chips}` : ''}`,
         }),
         new vscode.CodeLens(at, {
           title: '$(close) Reject',
-          command: 'chatdiff.rejectChange',
+          command: 'changetrail.rejectChange',
           arguments: args,
           tooltip: 'Undo this change (Ctrl/Cmd+; N)',
         }),

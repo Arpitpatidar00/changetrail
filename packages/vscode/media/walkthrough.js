@@ -1,4 +1,4 @@
-// ChatDiff walkthrough card. Renders messages from the extension with
+// ChangeTrail walkthrough card. Renders messages from the extension with
 // textContent only (never innerHTML), so prompt/code text cannot inject markup.
 (function () {
   const vscode = acquireVsCodeApi();

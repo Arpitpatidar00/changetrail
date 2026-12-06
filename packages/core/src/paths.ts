@@ -1,12 +1,38 @@
 import { createHash } from 'node:crypto';
-import { realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, renameSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
-/** `~/.chatdiff/v1`, or `$CHATDIFF_HOME/v1`. */
+/** `~/.changetrail/v1`, or `$CHANGETRAIL_HOME/v1`. */
 export function storeHome(env: NodeJS.ProcessEnv = process.env): string {
-  const base = env.CHATDIFF_HOME?.trim() || path.join(homedir(), '.chatdiff');
+  const base = env.CHANGETRAIL_HOME?.trim() || path.join(homedir(), '.changetrail');
   return path.join(base, 'v1');
+}
+
+/** Name before the rename to ChangeTrail; its store, hooks and plugin are adopted. */
+export const LEGACY_NAME = 'chatdiff';
+
+/** `~/.chatdiff`, where versions before 0.3.0 kept their store and recorder. */
+export function legacyHome(): string {
+  return path.join(homedir(), `.${LEGACY_NAME}`);
+}
+
+/**
+ * Moves recordings from `~/.chatdiff/v1` to the ChangeTrail store once.
+ * Only the store moves: a recorder installed in `~/.chatdiff` keeps running
+ * until the extension points the hooks at the new one. Never throws.
+ */
+export function migrateLegacyStore(env: NodeJS.ProcessEnv = process.env): void {
+  if (env.CHANGETRAIL_HOME?.trim()) return;
+  const next = storeHome(env);
+  const old = path.join(legacyHome(), 'v1');
+  try {
+    if (existsSync(next) || !existsSync(old)) return;
+    mkdirSync(path.dirname(next), { recursive: true, mode: 0o700 });
+    renameSync(old, next);
+  } catch {
+    // Another process moved it first, or it is not ours to move: keep both.
+  }
 }
 
 /** realpath that tolerates missing paths (resolves the nearest existing ancestor). */

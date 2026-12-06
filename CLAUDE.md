@@ -1,11 +1,11 @@
 # CLAUDE.md
 
-ChatDiff: per-chat change review for Claude Code. A pnpm monorepo: `packages/{core,recorder,cli,vscode}` plus `plugin/`. The plan is `docs/PLAN.md`; the decisions and measured Phase 0 facts are in `docs/ADR-001-architecture.md`.
+ChangeTrail: per-chat change review for Claude Code. A pnpm monorepo: `packages/{core,recorder,cli,vscode}` plus `plugin/`. The plan is `docs/PLAN.md`; the decisions and measured Phase 0 facts are in `docs/ADR-001-architecture.md`.
 
 ## Commands
 
 ```bash
-pnpm build              # esbuild: plugin/dist/recorder.js, packages/cli/dist/chatdiff.cjs, packages/vscode/dist/extension.js
+pnpm build              # esbuild: plugin/dist/recorder.js, packages/cli/dist/changetrail.cjs, packages/vscode/dist/extension.js
 pnpm typecheck && pnpm lint && pnpm test     # must pass before "done"
 pnpm test:integration   # real VS Code; run after touching packages/vscode
 npx vitest run packages/recorder/src/scenarios.test.ts -t "S7"   # one scenario
@@ -15,7 +15,7 @@ npx vitest run packages/recorder/src/scenarios.test.ts -t "S7"   # one scenario
 
 1. Work one phase at a time; stop at that phase's "Done when" and report evidence.
 2. Hooks always exit 0, never exit 2, and print nothing (except the opt-in reject-notes JSON).
-3. The recorder stays a single bundled file with zero runtime dependencies (`packages/recorder` may import only `@chatdiff/core` and `node:*`).
+3. The recorder stays a single bundled file with zero runtime dependencies (`packages/recorder` may import only `@changetrail/core` and `node:*`).
 4. Never write to the project's `.git`. Every recorder git call goes through `ShadowGit` (shadow `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, inherited `GIT_*` stripped). Staging and committing (`core/stage.ts`) happen only on an explicit user action.
 5. Check every hook field against `fixtures/` before using it; if a field is missing, degrade gracefully (`payload.ts` is the only parser).
 6. Stable VS Code APIs only (no `enabledApiProposals`).

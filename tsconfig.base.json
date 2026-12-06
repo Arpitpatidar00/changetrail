@@ -15,6 +15,6 @@
     "skipLibCheck": true,
     "noEmit": true,
     "baseUrl": ".",
-    "paths": { "@chatdiff/core": ["packages/core/src/index.ts"] }
+    "paths": { "@changetrail/core": ["packages/core/src/index.ts"] }
   }
 }

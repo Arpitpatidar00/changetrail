@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { hasRecorderHooks } from '@chatdiff/core';
+import { hasRecorderHooks, isOurPlugin } from '@changetrail/core';
 
 export function claudeDir(): string {
   return process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude');
@@ -68,9 +68,7 @@ export function registrations(): Registration {
       enabledPlugins?: Record<string, boolean>;
     };
     return {
-      plugin: Object.entries(s.enabledPlugins ?? {}).some(
-        ([k, v]) => v && k.startsWith('chatdiff@'),
-      ),
+      plugin: Object.entries(s.enabledPlugins ?? {}).some(([k, v]) => v && isOurPlugin(k)),
       settingsHooks: hasRecorderHooks(s.hooks),
     };
   } catch {

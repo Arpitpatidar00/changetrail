@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { STORE_VERSION, type WorkspaceConfig } from '@chatdiff/core';
+import { STORE_VERSION, type WorkspaceConfig } from '@changetrail/core';
 
 export type ReviewMode = 'highlights' | 'inlineDiff';
 export type GroupBy = 'turn' | 'folder' | 'flat';
@@ -20,7 +20,7 @@ export interface Settings {
 }
 
 export function settings(): Settings {
-  const c = vscode.workspace.getConfiguration('chatdiff');
+  const c = vscode.workspace.getConfiguration('changetrail');
   return {
     reviewMode: c.get<ReviewMode>('reviewMode', 'inlineDiff'),
     autoFollowActiveChat: c.get('autoFollowActiveChat', true),
@@ -42,7 +42,7 @@ export async function updateSetting<K extends keyof Settings>(
   value: Settings[K],
 ): Promise<void> {
   await vscode.workspace
-    .getConfiguration('chatdiff')
+    .getConfiguration('changetrail')
     .update(key, value, vscode.ConfigurationTarget.Global);
 }
 

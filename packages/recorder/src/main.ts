@@ -1,11 +1,11 @@
 /**
- * ChatDiff recorder: one short process per Claude Code hook event.
+ * ChangeTrail recorder: one short process per Claude Code hook event.
  *
  * Hard rules: always exit 0 (exit 2 would block Claude), print nothing except
  * the opt-in reject notes JSON, never write to the project's .git.
  */
 import { spawn } from 'node:child_process';
-import { appendRotating, storeHome } from '@chatdiff/core';
+import { appendRotating, migrateLegacyStore, storeHome } from '@changetrail/core';
 import path from 'node:path';
 import { parseHookInput } from './payload.js';
 import { handle, warmup } from './recorder.js';
@@ -46,6 +46,7 @@ function spawnWarmup(root: string): void {
 }
 
 async function main(): Promise<void> {
+  migrateLegacyStore(process.env);
   // Used by Doctor: proves the bundle loads and runs under this node.
   if (process.argv[2] === '--selftest') {
     process.stdout.write('ok\n');
@@ -60,7 +61,7 @@ async function main(): Promise<void> {
   if (!input) return;
   const started = Date.now();
   const result = handle(input, { env: process.env, spawnWarmup });
-  if (process.env.CHATDIFF_TIMING === '1') {
+  if (process.env.CHANGETRAIL_TIMING === '1') {
     appendRotating(
       path.join(storeHome(), 'timing.log'),
       `${new Date().toISOString()} ${input.event} ${input.toolName ?? ''} ${Date.now() - started}ms`,

@@ -10,7 +10,7 @@ Options considered (plan §5): a commit or worktree per chat (A), parsing transc
 
 ## Decision
 
-**C.** A Claude Code plugin registers command hooks that run one short Node process per event (`plugin/dist/recorder.js`, zero dependencies). The process stores file contents in a private bare repo under `~/.chatdiff/v1/<workspaceKey>/shadow.git`, using `GIT_WORK_TREE=<project>` and a separate `GIT_INDEX_FILE`. It appends events to `sessions/<id>/events.jsonl`. The store is the only contract with the viewer (`v: 1`).
+**C.** A Claude Code plugin registers command hooks that run one short Node process per event (`plugin/dist/recorder.js`, zero dependencies). The process stores file contents in a private bare repo under `~/.changetrail/v1/<workspaceKey>/shadow.git`, using `GIT_WORK_TREE=<project>` and a separate `GIT_INDEX_FILE`. It appends events to `sessions/<id>/events.jsonl`. The store is the only contract with the viewer (`v: 1`).
 
 ## Phase 0 answers (measured, not assumed)
 
@@ -40,7 +40,7 @@ Not done in Phase 0: the Antigravity / Cursor API spike needs those editors inst
 ## Consequences and refinements found while building
 
 - **Root package `"type": "module"` broke the CJS bundle.** `plugin/package.json` pins `"type": "commonjs"`, and the CLI ships as `.cjs`. A plugin installed from a marketplace has no parent `package.json`, but local `--plugin-dir` development does.
-- **GC would delete every baseline.** Blobs written with `hash-object -w` are unreachable. Before each weekly `gc`, every live session's blobs are pinned under `refs/chatdiff/sessions/<id>` (synthetic tree + commit), and gc uses a 1-hour prune grace for in-flight writes.
+- **GC would delete every baseline.** Blobs written with `hash-object -w` are unreachable. Before each weekly `gc`, every live session's blobs are pinned under `refs/changetrail/sessions/<id>` (synthetic tree + commit), and gc uses a 1-hour prune grace for in-flight writes.
 - **Secrets in Bash snapshots.** `add -A` would store `.env` contents. Secret globs are written into the shadow repo's `info/exclude` (kept in sync with settings). File-tool changes to secret, binary or oversized files store a placeholder blob that changes when the file does, so they are still listed and drift-checked but never restorable.
 - **`git init` refuses `GIT_WORK_TREE` without `GIT_DIR`.** Init runs with a clean environment. Every other call runs with the shadow `GIT_DIR` / `GIT_WORK_TREE` / `GIT_INDEX_FILE`, inherited `GIT_*` variables stripped, `GIT_LITERAL_PATHSPECS=1` and `core.hooksPath=/dev/null`.
 - **fsmonitor stays off.** It made warm snapshots slower in measurement (p95 293 ms vs 163 ms) and starts a background daemon per shadow repo. See `perf-baseline.md`.
@@ -52,5 +52,5 @@ Not done in Phase 0: the Antigravity / Cursor API spike needs those editors inst
 
 - D (HTTP hooks): loses events when the editor is closed.
 - E (mod): stretch goal. It would remove the per-event process (~30 ms startup measured) and allow an in-panel review card.
-- QuickDiff: implemented behind `chatdiff.quickDiff` (off by default) until its coexistence with Git's gutter is checked in Antigravity.
+- QuickDiff: implemented behind `changetrail.quickDiff` (off by default) until its coexistence with Git's gutter is checked in Antigravity.
 - Comments-API "change bar": replaced by a hover on changed lines plus an inline "⌫ N lines removed" marker, which needs no Comments UI and works in every fork.

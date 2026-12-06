@@ -1,6 +1,6 @@
 {
-  "name": "chatdiff",
-  "version": "0.2.1",
+  "name": "changetrail",
+  "version": "0.3.0",
   "description": "Records what each Claude Code chat changes so you can review it per chat and per prompt in your editor.",
   "author": {
     "name": "Arpit Patidar",
@@ -8,6 +8,6 @@
   },
   "license": "MIT",
   "keywords": ["review", "diff", "changes", "vscode"],
-  "homepage": "https://github.com/Arpitpatidar00/chatdiff",
-  "repository": "https://github.com/Arpitpatidar00/chatdiff"
+  "homepage": "https://github.com/Arpitpatidar00/changetrail",
+  "repository": "https://github.com/Arpitpatidar00/changetrail"
 }

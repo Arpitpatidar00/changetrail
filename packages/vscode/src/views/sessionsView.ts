@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { buildView, sessionTitle, type SessionMeta } from '@chatdiff/core';
+import { buildView, sessionTitle, type SessionMeta } from '@changetrail/core';
 import type { ChatModel } from '../model/chatModel';
 import type { RootStore, Workspaces } from '../store/workspaces';
 import { relTime } from '../util/format';
@@ -22,7 +22,7 @@ export class SessionsView implements vscode.TreeDataProvider<SessionNode>, vscod
     private readonly model: ChatModel,
     private readonly workspaces: Workspaces,
   ) {
-    this.view = vscode.window.createTreeView('chatdiff.sessions', { treeDataProvider: this });
+    this.view = vscode.window.createTreeView('changetrail.sessions', { treeDataProvider: this });
     this.subs = [model.onDidChange(() => this.emitter.fire(undefined))];
     // Relative times and the live dot age even without events.
     this.tick = setInterval(() => this.emitter.fire(undefined), 60_000);
@@ -75,7 +75,7 @@ export class SessionsView implements vscode.TreeDataProvider<SessionNode>, vscod
     item.tooltip = md;
     item.contextValue = 'session';
     item.command = {
-      command: 'chatdiff.selectChat',
+      command: 'changetrail.selectChat',
       title: 'Show this chat',
       arguments: [n.meta.sessionId, true],
     };
