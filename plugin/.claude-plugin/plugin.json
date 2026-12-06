@@ -1,6 +1,6 @@
 {
   "name": "changetrail",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Records what each Claude Code chat changes so you can review it per chat and per prompt in your editor.",
   "author": {
     "name": "Arpit Patidar",

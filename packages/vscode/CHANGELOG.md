@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- New icon: a trail of changes (added, removed) that ends in a check. The sidebar icon is a route that ends in a check.
+
 ## 0.3.0
 
 - **ChatDiff is now ChangeTrail.** New extension ID `changetrail.changetrail`, commands and settings `changetrail.*`, CLI `changetrail`, Claude Code plugin `changetrail@changetrail`.
