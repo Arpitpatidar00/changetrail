@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- Marketplace page: install links for VS Code and Open VSX, a "Why I built this" section, and better search keywords.
+
 ## 0.3.2
 
 - First release on the VS Code Marketplace. Releases are now published by CI from a version tag (GitHub Release, VS Code Marketplace, Open VSX).

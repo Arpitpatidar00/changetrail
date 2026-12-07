@@ -1,6 +1,16 @@
 # ChangeTrail
 
-Per-chat change review for Claude Code. For every chat, see exactly what it changed, grouped by prompt, and accept or reject it inline in VS Code (and its forks).
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/changetrail.changetrail?label=VS%20Code%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=changetrail.changetrail)
+[![Open VSX](https://img.shields.io/open-vsx/v/changetrail/changetrail?label=Open%20VSX)](https://open-vsx.org/extension/changetrail/changetrail)
+[![GitHub](https://img.shields.io/github/stars/Arpitpatidar00/changetrail?style=social)](https://github.com/Arpitpatidar00/changetrail)
+
+Per-chat change review for Claude Code. For every chat, see exactly what it changed, grouped by prompt, and accept or reject it inline in VS Code, Antigravity, Cursor and VSCodium.
+
+## Install
+
+- **VS Code:** [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=changetrail.changetrail), or search **ChangeTrail** in Extensions.
+- **Antigravity, Cursor, VSCodium:** [Open VSX](https://open-vsx.org/extension/changetrail/changetrail), or search **ChangeTrail** in Extensions.
+- Then run **ChangeTrail: Install recorder** and start a Claude Code chat. The [user guide](packages/vscode/README.md) has the details.
 
 ```
 Claude Code ──hooks──▶ recorder (plugin) ──▶ ~/.changetrail store (shadow git + events) ──▶ VS Code extension · changetrail CLI
@@ -30,7 +40,7 @@ node packages/cli/dist/changetrail.cjs log
 
 # 3. Review in VS Code
 pnpm package:vsix
-code --install-extension dist/changetrail-0.3.2.vsix
+code --install-extension dist/changetrail-0.3.3.vsix
 ```
 
 ## Layout

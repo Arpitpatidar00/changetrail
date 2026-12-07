@@ -1,5 +1,9 @@
 # ChangeTrail: review Claude Code changes per chat
 
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/changetrail.changetrail?label=VS%20Code%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=changetrail.changetrail)
+[![Open VSX](https://img.shields.io/open-vsx/v/changetrail/changetrail?label=Open%20VSX)](https://open-vsx.org/extension/changetrail/changetrail)
+[![GitHub](https://img.shields.io/github/stars/Arpitpatidar00/changetrail?style=social)](https://github.com/Arpitpatidar00/changetrail)
+
 In Auto or Accept-edits mode, Claude Code edits many files quickly, and `git status` mixes them with everything else you have uncommitted. ChangeTrail shows **exactly what one chat changed**, grouped by the prompt that changed it, and lets you **accept or reject each change inline**.
 
 - **Only this chat's files.** Your earlier edits and unrelated changes are excluded, even with thousands of other uncommitted files.
@@ -11,13 +15,19 @@ In Auto or Accept-edits mode, Claude Code edits many files quickly, and `git sta
 
 ## Getting started
 
-1. Install this extension.
+1. Install this extension: search **ChangeTrail** in the Extensions view, or `code --install-extension changetrail.changetrail`. In Antigravity, Cursor or VSCodium it comes from [Open VSX](https://open-vsx.org/extension/changetrail/changetrail).
 2. Install the recorder: run **ChangeTrail: Install recorder**. Either option works:
    - **Register hooks in `~/.claude/settings.json`**: works in the terminal, the VS Code panel and the Desktop app. The file is backed up first, and your other hooks are kept.
    - **The Claude Code plugin**: in Claude Code, run `/plugin marketplace add Arpitpatidar00/changetrail`, then `/plugin install changetrail@changetrail`.
 3. Start a Claude Code chat in this folder. The ChangeTrail view fills in as Claude works.
 
 Requirements: Claude Code, Node.js ≥ 20 and git ≥ 2.37 on your machine.
+
+## Why I built this
+
+I use Claude Code every day, and my biggest problem was never knowing exactly what a chat had changed. After a long session, edits from different prompts were mixed together in my working tree, and undoing one bad change meant digging through `git diff` by hand. ChangeTrail gives every chat its own trail of changes, so I review Claude's work the way I'd review a teammate's pull request.
+
+If it helps you too, a [review](https://marketplace.visualstudio.com/items?itemName=changetrail.changetrail&ssr=false#review-details) or a ⭐ on [GitHub](https://github.com/Arpitpatidar00/changetrail) helps other people find it. Bugs and ideas: [open an issue](https://github.com/Arpitpatidar00/changetrail/issues).
 
 ## How it works
 

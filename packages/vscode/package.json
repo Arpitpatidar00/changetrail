@@ -2,7 +2,7 @@
   "name": "changetrail",
   "displayName": "ChangeTrail: Review Claude Code changes per chat",
   "description": "See exactly what each Claude Code chat changed, grouped by prompt, and accept or reject it inline.",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "publisher": "changetrail",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -23,7 +23,19 @@
     "accept",
     "reject",
     "changes",
-    "code review"
+    "code review",
+    "claude",
+    "anthropic",
+    "ai code review",
+    "ai agent",
+    "agent changes",
+    "undo",
+    "revert",
+    "per chat",
+    "chat history",
+    "antigravity",
+    "cursor",
+    "vibe coding"
   ],
   "extensionKind": [
     "workspace"
