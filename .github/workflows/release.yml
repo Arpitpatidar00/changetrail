@@ -29,9 +29,12 @@ jobs:
         with:
           files: dist/*.vsix
           generate_release_notes: true
+      # Trusted publishing: the trusted publisher registered on open-vsx.org allows this repo + release.yml.
       - name: Publish to Open VSX (Antigravity, Cursor, VSCodium)
-        if: env.OVSX_PAT != ''
-        run: npx --yes ovsx publish dist/changetrail-${GITHUB_REF_NAME#v}.vsix
+        run: |
+          VSIX=dist/changetrail-${GITHUB_REF_NAME#v}.vsix
+          if [ -n "$OVSX_PAT" ]; then npx --yes ovsx@1.4.0 publish "$VSIX"
+          else npx --yes ovsx@1.4.0 publish --trusted-publishing "$VSIX"; fi
       # Last, so a Marketplace problem never blocks the GitHub Release or Open VSX.
       # Trusted Publishing: the policy on the publisher's "Trusted Publishing" tab allows this repo + release.yml.
       - name: Publish to the VS Code Marketplace
