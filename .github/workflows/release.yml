@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write # Marketplace Trusted Publishing (OIDC), no token needed
 
 jobs:
   publish:
@@ -28,9 +29,14 @@ jobs:
         with:
           files: dist/*.vsix
           generate_release_notes: true
-      - name: Publish to the VS Code Marketplace
-        if: env.VSCE_PAT != ''
-        run: cd packages/vscode && node_modules/.bin/vsce publish --no-dependencies --packagePath ../../dist/changetrail-${GITHUB_REF_NAME#v}.vsix
       - name: Publish to Open VSX (Antigravity, Cursor, VSCodium)
         if: env.OVSX_PAT != ''
         run: npx --yes ovsx publish dist/changetrail-${GITHUB_REF_NAME#v}.vsix
+      # Last, so a Marketplace problem never blocks the GitHub Release or Open VSX.
+      # Trusted Publishing: the policy on the publisher's "Trusted Publishing" tab allows this repo + release.yml.
+      - name: Publish to the VS Code Marketplace
+        run: |
+          VSIX=../../dist/changetrail-${GITHUB_REF_NAME#v}.vsix
+          if [ -n "$VSCE_PAT" ]; then node_modules/.bin/vsce publish --no-dependencies --packagePath "$VSIX"
+          else node_modules/.bin/vsce publish --oidc --no-dependencies --packagePath "$VSIX"; fi
+        working-directory: packages/vscode
