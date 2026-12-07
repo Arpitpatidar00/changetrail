@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- First release on the VS Code Marketplace. Releases are now published by CI from a version tag (GitHub Release, VS Code Marketplace, Open VSX).
+
 ## 0.3.1
 
 - New icon: a trail of changes (added, removed) that ends in a check. The sidebar icon is a route that ends in a check.
