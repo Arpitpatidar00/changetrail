@@ -69,6 +69,7 @@ describe('unifiedPatch', () => {
 
   it('applies to paths with spaces and quotes', () => {
     expect(gitApply('x\n', 'y\n', 'a b.txt')).toBe('y\n');
-    expect(gitApply('x\n', 'y\n', 'we"ird.txt')).toBe('y\n');
+    // Windows does not allow " in file names.
+    if (process.platform !== 'win32') expect(gitApply('x\n', 'y\n', 'we"ird.txt')).toBe('y\n');
   });
 });
