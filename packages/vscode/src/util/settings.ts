@@ -10,6 +10,7 @@ export interface Settings {
   groupBy: GroupBy;
   hideFormatting: boolean;
   treatMyEditsAsReviewed: boolean;
+  treatCommittedAsReviewed: boolean;
   autoAdvance: boolean;
   secretGlobs: string[];
   maxFileSizeMB: number;
@@ -27,6 +28,7 @@ export function settings(): Settings {
     groupBy: c.get<GroupBy>('groupBy', 'turn'),
     hideFormatting: c.get('hideFormatting', true),
     treatMyEditsAsReviewed: c.get('treatMyEditsAsReviewed', true),
+    treatCommittedAsReviewed: c.get('treatCommittedAsReviewed', true),
     autoAdvance: c.get('autoAdvance', true),
     secretGlobs: c.get<string[]>('secretGlobs', []),
     maxFileSizeMB: c.get('maxFileSizeMB', 5),

@@ -57,6 +57,8 @@ export function activate(ctx: vscode.ExtensionContext): ChangeTrailApi {
     changes,
     scm,
     reviewCard,
+    review,
+    review.startCommitWatch(),
     // Blobs never change, so their registration gets no onDidChange (an event
     // for changetrail-base URIs on it would only be logged and ignored).
     vscode.workspace.registerTextDocumentContentProvider(BLOB_SCHEME, {

@@ -80,12 +80,19 @@ export class TimelineView implements vscode.TreeDataProvider<Node>, vscode.Dispo
         );
         item.id = `turn:${t.turn}`;
         const files = new Set(t.steps.flatMap((s) => s.changes.map((c) => c.path))).size;
-        item.description = `${t.durationMs ? `${fmtDuration(t.durationMs)} · ` : ''}${t.steps.length} step${t.steps.length === 1 ? '' : 's'} · ${files} file${files === 1 ? '' : 's'}`;
+        const state = this.turnState(t);
+        item.description = `${state === 'stopped' ? 'stopped · ' : ''}${t.durationMs ? `${fmtDuration(t.durationMs)} · ` : ''}${t.steps.length} step${t.steps.length === 1 ? '' : 's'} · ${files} file${files === 1 ? '' : 's'}`;
         const md = new vscode.MarkdownString();
         if (prompt) md.appendMarkdown(`**You:** ${esc(truncate(prompt, 800))}\n\n`);
         if (t.summary) md.appendMarkdown(`**Claude:** ${esc(truncate(t.summary, 1500))}`);
+        if (state === 'stopped')
+          md.appendMarkdown(
+            `${t.summary || prompt ? '\n\n' : ''}_Ended without Claude's summary: the prompt was stopped, or Claude Code did not report its end._`,
+          );
         item.tooltip = md;
-        item.iconPath = new vscode.ThemeIcon(t.endedAt ? 'comment' : 'loading~spin');
+        item.iconPath = new vscode.ThemeIcon(
+          state === 'running' ? 'loading~spin' : state === 'stopped' ? 'debug-stop' : 'comment',
+        );
         return item;
       }
       case 'summary': {
@@ -135,6 +142,18 @@ export class TimelineView implements vscode.TreeDataProvider<Node>, vscode.Dispo
         return item;
       }
     }
+  }
+
+  /**
+   * `running` only for the newest turn of a live chat; a turn that never got its
+   * end (Stop does not fire on interrupt) is `stopped`, not spinning forever.
+   */
+  private turnState(t: TurnEntry): 'running' | 'stopped' | 'done' {
+    if (t.interrupted) return 'stopped';
+    if (t.endedAt) return 'done';
+    const active = this.model.active;
+    const newest = active?.view.turns.at(-1)?.turn === t.turn;
+    return active && newest && this.model.isLive(active.meta, active.view) ? 'running' : 'stopped';
   }
 
   dispose(): void {

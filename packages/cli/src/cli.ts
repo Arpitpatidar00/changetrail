@@ -232,7 +232,7 @@ function printLog(io: CliIo, view: SessionView, json: boolean, c: Colors): void 
     return;
   }
   for (const t of view.turns) {
-    const dur = t.durationMs ? ` · ${fmtDuration(t.durationMs)}` : '';
+    const dur = `${t.durationMs ? ` · ${fmtDuration(t.durationMs)}` : ''}${t.interrupted ? ' · stopped' : ''}`;
     io.out(
       `${c.bold(`T${t.turn}`)} ${truncate((t.prompt ?? '').replace(/\s+/g, ' '), 90)}${c.dim(dur)}\n`,
     );

@@ -44,6 +44,8 @@ The recorder always exits successfully and prints nothing, so it can never block
 
 The **Review** card at the top of the ChangeTrail sidebar sums up the chat (`N files changed +A −R`), lists each file with its line counts (hover a row for Accept / Reject), and has **Reject all** and **Accept all**. Accept file, Reject file and previous/next change are also in the editor title bar.
 
+Reject undoes only what is still to review: changes you accepted and your own edits stay. A file you commit exactly as it is counts as reviewed. In the Changes view, a file changed by several prompts is listed under each of them with that prompt's line counts, and ✓ on a prompt accepts just that prompt's changes.
+
 Toggle with **ChangeTrail: Toggle highlights / inline diff** or the editor title button.
 
 ## Keyboard
@@ -59,20 +61,21 @@ All shortcuts start with the chord `Ctrl+;` (`Cmd+;` on macOS):
 
 ## Settings
 
-| Setting                              | Default            |                                                                                          |
-| ------------------------------------ | ------------------ | ---------------------------------------------------------------------------------------- |
-| `changetrail.reviewMode`             | `highlights`       | `highlights` or `inlineDiff`                                                             |
-| `changetrail.autoFollowActiveChat`   | `true`             | Follow the most recently active chat unless one is pinned                                |
-| `changetrail.groupBy`                | `turn`             | `turn`, `folder` or `flat`                                                               |
-| `changetrail.hideFormatting`         | `true`             | Collapse formatter-only (prettier, cargo fmt…) and generated files into their own groups |
-| `changetrail.treatMyEditsAsReviewed` | `true`             | Your own edits to a chat's files are not listed as pending                               |
-| `changetrail.autoAdvance`            | `true`             | Jump to the next change after Accept/Reject                                              |
-| `changetrail.secretGlobs`            | `.env`, `*.pem`, … | Content is never stored (files are still listed)                                         |
-| `changetrail.maxFileSizeMB`          | `5`                | Larger files are listed without content                                                  |
-| `changetrail.retentionDays`          | `30`               | Recorded chats older than this are deleted                                               |
-| `changetrail.injectRejectNotes`      | `false`            | On your next prompt, tell Claude which changes you rejected so it does not re-apply them |
-| `changetrail.storePrompts`           | `true`             | Store prompts (truncated) to label turns                                                 |
-| `changetrail.quickDiff`              | `false`            | Also show chat changes in the gutter through SCM quick diff                              |
+| Setting                                | Default            |                                                                                                      |
+| -------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `changetrail.reviewMode`               | `inlineDiff`       | `inlineDiff` or `highlights`                                                                         |
+| `changetrail.autoFollowActiveChat`     | `true`             | Follow the most recently active chat unless one is pinned                                            |
+| `changetrail.groupBy`                  | `turn`             | `turn`, `folder` or `flat`                                                                           |
+| `changetrail.hideFormatting`           | `true`             | Collapse formatter-only (prettier, cargo fmt…) and generated files into their own groups             |
+| `changetrail.treatMyEditsAsReviewed`   | `true`             | Your own edits to a chat's files are not listed as pending                                           |
+| `changetrail.treatCommittedAsReviewed` | `true`             | Files you commit exactly as they are count as reviewed (commits made while Claude works are ignored) |
+| `changetrail.autoAdvance`              | `true`             | Jump to the next change after Accept/Reject                                                          |
+| `changetrail.secretGlobs`              | `.env`, `*.pem`, … | Content is never stored (files are still listed)                                                     |
+| `changetrail.maxFileSizeMB`            | `5`                | Larger files are listed without content                                                              |
+| `changetrail.retentionDays`            | `30`               | Recorded chats older than this are deleted                                                           |
+| `changetrail.injectRejectNotes`        | `false`            | On your next prompt, tell Claude which changes you rejected so it does not re-apply them             |
+| `changetrail.storePrompts`             | `true`             | Store prompts (truncated) to label turns                                                             |
+| `changetrail.quickDiff`                | `false`            | Also show chat changes in the gutter through SCM quick diff                                          |
 
 ## Privacy
 
@@ -82,5 +85,5 @@ Everything stays on your machine in `~/.changetrail` (directories `0700`, files 
 
 - **Nothing shows up.** Run **ChangeTrail: Doctor**. In Claude Code, `/hooks` shows whether the recorder hooks are registered. Hooks load when a chat starts, so start a new chat after installing.
 - **"node not found."** Editors launched from the Dock have a minimal `PATH`. Install recorder writes an absolute path to `node`; Doctor shows which one is used.
-- **A chat edited a file you were also editing.** Your edits are kept separate (they appear as _You_ in the change chips). "Reject file" restores the content from before the chat, which discards your later edits too; ChangeTrail warns you first.
+- **A chat edited a file you were also editing.** Your edits are kept separate (they appear as _You_ in the change chips). "Reject file" undoes only Claude's changes still to review, so your edits stay. Only a file with nothing accepted and none of your edits is restored whole, to its exact bytes from before the chat.
 - **Limits.** Changes made by a command running in the background after it returned, and edits you type while a long Bash command runs, are attributed to that command.

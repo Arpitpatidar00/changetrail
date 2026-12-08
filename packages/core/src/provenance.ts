@@ -23,34 +23,74 @@ export interface Version {
 const BASELINE: Origin = { kind: 'baseline' };
 const LIVE_EDIT: Origin = { kind: 'user' };
 
-/** Carries each line's origin through successive versions (a tiny `git blame`). */
-export function traceOrigins(versions: readonly Version[]): Origin[] {
-  if (versions.length === 0) return [];
+/** Where each line of the last version came from, and who deleted lines where. */
+export interface Provenance {
+  /** Origin of each line of the last version. */
+  lines: Origin[];
+  /**
+   * `gaps[i]`: the versions that removed lines just before line `i` of the last
+   * version (`i === lines.length` is the end of the file). Pure deletions leave
+   * no line behind, so this is the only record of who made them.
+   */
+  gaps: Origin[][];
+}
+
+function sameOrigin(a: Origin, b: Origin): boolean {
+  return a.kind === b.kind && a.toolUseId === b.toolUseId && a.seq === b.seq;
+}
+
+function addOrigin(list: Origin[], o: Origin): void {
+  if (!list.some((x) => sameOrigin(x, o))) list.push(o);
+}
+
+/**
+ * Carries each line's origin through successive versions (a tiny `git blame`),
+ * and each deletion's origin to the gap where the removed lines used to be.
+ */
+export function traceProvenance(versions: readonly Version[]): Provenance {
+  if (versions.length === 0) return { lines: [], gaps: [[]] };
   let lines = splitLines(versions[0]!.text);
   let origins: Origin[] = lines.map(() => versions[0]!.origin);
+  let gaps: Origin[][] = Array.from({ length: lines.length + 1 }, () => []);
   for (let v = 1; v < versions.length; v++) {
+    const origin = versions[v]!.origin;
     const next = splitLines(versions[v]!.text);
     const hunks = diffLines(lines, next);
     const out: Origin[] = [];
+    const outGaps: Origin[][] = Array.from({ length: next.length + 1 }, () => []);
     let oldIdx = 0;
     let newIdx = 0;
+    // An unchanged line keeps its origin, and the gap before it keeps its deletions.
+    const keep = () => {
+      for (const o of gaps[oldIdx] ?? []) addOrigin(outGaps[newIdx]!, o);
+      out.push(origins[oldIdx] ?? BASELINE);
+      oldIdx++;
+      newIdx++;
+    };
     for (const h of hunks) {
-      while (newIdx < h.newStart) {
-        out.push(origins[oldIdx++] ?? BASELINE);
-        newIdx++;
+      while (newIdx < h.newStart) keep();
+      if (h.oldLines > 0) {
+        // Earlier deletions inside the removed block, and this one, land where it was.
+        for (let k = h.oldStart; k < h.oldStart + h.oldLines; k++)
+          for (const o of gaps[k] ?? []) addOrigin(outGaps[h.newStart]!, o);
+        addOrigin(outGaps[h.newStart]!, origin);
       }
-      for (let k = 0; k < h.newLines; k++) out.push(versions[v]!.origin);
-      newIdx += h.newLines;
+      for (let k = 0; k < h.newLines; k++) out.push(origin);
+      newIdx = h.newStart + h.newLines;
       oldIdx = h.oldStart + h.oldLines;
     }
-    while (newIdx < next.length) {
-      out.push(origins[oldIdx++] ?? BASELINE);
-      newIdx++;
-    }
+    while (newIdx < next.length) keep();
+    for (const o of gaps[lines.length] ?? []) addOrigin(outGaps[next.length]!, o);
     lines = next;
     origins = out;
+    gaps = outGaps;
   }
-  return origins;
+  return { lines: origins, gaps };
+}
+
+/** Line origins only (see `traceProvenance`). */
+export function traceOrigins(versions: readonly Version[]): Origin[] {
+  return traceProvenance(versions).lines;
 }
 
 /**
@@ -104,17 +144,24 @@ export function versionChain(
   return versions;
 }
 
-/** Distinct origins of a hunk's added lines (or of the line it replaced, for pure deletions). */
-export function hunkOrigins(hunk: Hunk, lineOrigins: readonly Origin[]): Origin[] {
+/**
+ * Distinct origins of a hunk's added lines. For a pure deletion, the versions
+ * that deleted lines at that spot (`gaps` from `traceProvenance`); without
+ * them, the neighbouring line's origin as a stand-in.
+ */
+export function hunkOrigins(
+  hunk: Hunk,
+  lineOrigins: readonly Origin[],
+  gaps?: readonly (readonly Origin[])[],
+): Origin[] {
   const found: Origin[] = [];
   const add = (o: Origin | undefined) => {
-    if (!o) return;
-    if (!found.some((f) => f.kind === o.kind && f.toolUseId === o.toolUseId && f.seq === o.seq))
-      found.push(o);
+    if (o) addOrigin(found, o);
   };
   if (hunk.newLines === 0) {
-    // Deletion: we cannot see who removed lines from the live text alone; take the neighbour.
-    add(lineOrigins[hunk.newStart] ?? lineOrigins[hunk.newStart - 1]);
+    const deleted = gaps?.[hunk.newStart];
+    if (deleted?.length) for (const o of deleted) add(o);
+    else add(lineOrigins[hunk.newStart] ?? lineOrigins[hunk.newStart - 1]);
   } else {
     for (let i = hunk.newStart; i < hunk.newStart + hunk.newLines; i++) add(lineOrigins[i]);
   }

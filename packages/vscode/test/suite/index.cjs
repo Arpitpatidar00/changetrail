@@ -29,6 +29,21 @@ const test = (name, fn) => tests.push({ name, fn });
 let api;
 const file = (rel) => api.model.fileForUri(vscode.Uri.file(abs(rel)));
 
+/** Runs git in the test project as the user would (no inherited GIT_* variables). */
+function git(...args) {
+  const env = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 't',
+    GIT_AUTHOR_EMAIL: 't@t',
+    GIT_COMMITTER_NAME: 't',
+    GIT_COMMITTER_EMAIL: 't@t',
+  };
+  for (const k of Object.keys(process.env)) if (k.startsWith('GIT_')) delete env[k];
+  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', env });
+  assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+  return r.stdout;
+}
+
 test('activates and loads the recorded chat', async () => {
   const ext = vscode.extensions.all.find((e) => e.packageJSON.name === 'changetrail');
   assert.ok(ext, 'extension found');
@@ -206,7 +221,6 @@ test('reject file restores exact bytes (modified, deleted, created)', async () =
 });
 
 test('stage accepted changes puts only the chat file, as accepted, in the index', async () => {
-  const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout;
   assert.equal(git('diff', '--cached', '--name-only').trim(), '', 'index clean before');
   await vscode.commands.executeCommand('changetrail.stageChat', 'accepted');
   assert.equal(git('diff', '--cached', '--name-only').trim(), 'a.txt');
@@ -226,6 +240,7 @@ test('review state survives a reload of the model', async () => {
 // A later prompt in the same chat, recorded by the real recorder while VS Code runs.
 const recorder = path.resolve(__dirname, '../../../../plugin/dist/recorder.cjs');
 let toolN = 100;
+let promptId = 'p-next';
 function hook(event, fields = {}) {
   const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
   for (const k of Object.keys(env)) if (k.startsWith('GIT_')) delete env[k];
@@ -233,7 +248,7 @@ function hook(event, fields = {}) {
     input: JSON.stringify({
       session_id: 'it-session-1',
       cwd: root,
-      prompt_id: 'p-next',
+      prompt_id: promptId,
       hook_event_name: event,
       ...fields,
     }),
@@ -260,7 +275,10 @@ test('after everything is reviewed the card shows nothing left to review', async
 test('a new prompt in the same chat shows only its own changes to review', async () => {
   hook('UserPromptSubmit', { prompt: 'Now rename line 10' });
   claudeEdit('a.txt', () =>
-    writeFileSync(abs('a.txt'), readFileSync(abs('a.txt'), 'utf8').replace('line 10\n', 'LINE TEN\n')),
+    writeFileSync(
+      abs('a.txt'),
+      readFileSync(abs('a.txt'), 'utf8').replace('line 10\n', 'LINE TEN\n'),
+    ),
   );
   claudeEdit('second.txt', () => writeFileSync(abs('second.txt'), 'from prompt two\n'));
   hook('Stop', { last_assistant_message: 'Renamed line 10 and added second.txt.' });
@@ -293,6 +311,118 @@ test('accept all clears the card, and accepted changes stay accepted', async () 
   await api.model.refresh();
   assert.equal(api.model.totals().toReview, 0, 'still reviewed after a reload');
   assert.equal(file('a.txt').pending.length, 0);
+});
+
+const editA = (from, to) => () =>
+  writeFileSync(abs('a.txt'), readFileSync(abs('a.txt'), 'utf8').replace(from, to));
+const turnOf = (prompt) => api.model.active.view.turns.find((t) => t.prompt === prompt)?.turn;
+const turnGroup = (n) => api.changes.getChildren().find((g) => g.kind === 'group' && g.turn === n);
+
+test('a line Claude deletes is pending, and each prompt lists its own changes', async () => {
+  promptId = 'p-3';
+  hook('UserPromptSubmit', { prompt: 'Drop line 20, shout line 30' });
+  claudeEdit('a.txt', editA('line 20\n', ''));
+  claudeEdit('a.txt', editA('line 30\n', 'LINE THIRTY\n'));
+  hook('Stop', { last_assistant_message: 'Done.' });
+  promptId = 'p-4';
+  hook('UserPromptSubmit', { prompt: 'Shout line 5' });
+  claudeEdit('a.txt', editA('line 5\n', 'LINE FIVE\n'));
+  hook('Stop', { last_assistant_message: 'Done.' });
+
+  await waitFor(
+    () => file('a.txt')?.pending.length === 3,
+    () => `three changes in a.txt (have ${file('a.txt')?.pending.length})`,
+  );
+  const [t3, t4] = [turnOf('Drop line 20, shout line 30'), turnOf('Shout line 5')];
+  const a = file('a.txt');
+  const del = a.pending.find((p) => p.hunk.added.length === 0);
+  assert.ok(del, 'the deletion is pending, not hidden as your own edit');
+  assert.deepEqual(del.hunk.removed, ['line 20\n']);
+  assert.ok(
+    del.origins.some((o) => o.kind === 'claude-edit' && o.turn === t3),
+    'the deletion is credited to Claude in its prompt',
+  );
+  assert.deepEqual([...a.pendingTurns].sort(), [t3, t4].sort());
+  assert.deepEqual(a.turnStats.get(t3), { added: 1, removed: 2 });
+  assert.deepEqual(a.turnStats.get(t4), { added: 1, removed: 1 });
+
+  const g3 = turnGroup(t3);
+  const g4 = turnGroup(t4);
+  assert.ok(g3 && g4, 'a group per prompt');
+  assert.ok(
+    g3.files.some((f) => f.entry.path === 'a.txt'),
+    'a.txt under the earlier prompt',
+  );
+  assert.ok(
+    g4.files.some((f) => f.entry.path === 'a.txt'),
+    'and under the later one',
+  );
+  assert.equal(api.changes.getTreeItem(g3).contextValue, 'turn-pending');
+  const [aIn4] = api.changes.getChildren(g4).filter((n) => n.file.entry.path === 'a.txt');
+  assert.match(String(api.changes.getTreeItem(aIn4).description), /^\+1 −1/);
+  const g1 = turnGroup(1);
+  assert.equal(api.changes.getTreeItem(g1).contextValue, 'turn', 'reviewed prompts stay done');
+});
+
+test("accept this prompt's changes leaves the other prompt's pending", async () => {
+  const [t3, t4] = [turnOf('Drop line 20, shout line 30'), turnOf('Shout line 5')];
+  await vscode.commands.executeCommand('changetrail.acceptInTurn', turnGroup(t3));
+  await waitFor(() => file('a.txt').pending.length === 1, 'one change left');
+  const a = file('a.txt');
+  assert.deepEqual(a.pending[0].hunk.added, ['LINE FIVE\n']);
+  assert.deepEqual([...a.pendingTurns], [t4]);
+  assert.ok(readFileSync(abs('a.txt'), 'utf8').includes('LINE FIVE'), 'disk unchanged');
+});
+
+test('reject all undoes only what is left; accepted changes stay', async () => {
+  await api.review.rejectAll(api.model.fileStates(), true);
+  await waitFor(() => api.model.totals().toReview === 0, 'nothing left to review');
+  const text = readFileSync(abs('a.txt'), 'utf8');
+  assert.ok(text.includes('line 5\n') && !text.includes('LINE FIVE'), 'pending change undone');
+  assert.ok(text.includes('LINE THIRTY') && !text.includes('line 20\n'), 'accepted prompt kept');
+  assert.ok(text.includes('LINE TEN') && text.includes('LINE TWO'), 'earlier accepts kept');
+  assert.equal(readFileSync(abs('second.txt'), 'utf8'), 'from prompt two\n', 'accepted file kept');
+});
+
+test('a prompt that never reported its end is closed by the next one', async () => {
+  promptId = 'p-5';
+  hook('UserPromptSubmit', { prompt: 'Start something (interrupted)' });
+  promptId = 'p-6';
+  hook('UserPromptSubmit', { prompt: 'Edit second.txt and commit it' });
+  await waitFor(() => turnOf('Edit second.txt and commit it'), 'next prompt recorded');
+  const t = api.model.active.view.turns.find((x) => x.prompt === 'Start something (interrupted)');
+  assert.equal(t.interrupted, true);
+  assert.ok(t.endedAt, 'it has an end');
+});
+
+test('a commit Claude makes during a prompt does not count as reviewed', async () => {
+  claudeEdit('second.txt', () => writeFileSync(abs('second.txt'), 'from prompt six\n'));
+  git('add', 'second.txt');
+  git('commit', '-qm', 'claude commits its own work', '--', 'second.txt');
+  hook('Stop', { last_assistant_message: 'Edited and committed second.txt.' });
+  await waitFor(() => file('second.txt')?.liveText === 'from prompt six\n', 'prompt recorded');
+  await sleep(5500); // One commit check.
+  assert.equal(await api.review.syncCommitted(), 0);
+  assert.equal(api.model.isPending(file('second.txt')), true, 'still to review');
+});
+
+test('a commit you make marks exactly the committed files reviewed', async () => {
+  // Accepted from here on: the earlier commit is Claude's, this one is the user's.
+  await api.review.acceptFile(file('second.txt'));
+  promptId = 'p-7';
+  hook('UserPromptSubmit', { prompt: 'Change both files again' });
+  claudeEdit('second.txt', () => writeFileSync(abs('second.txt'), 'from prompt seven\n'));
+  claudeEdit('a.txt', editA('line 15\n', 'LINE FIFTEEN\n'));
+  hook('Stop', { last_assistant_message: 'Changed both.' });
+  await waitFor(
+    () => api.model.isPending(file('second.txt')) && api.model.isPending(file('a.txt')),
+    'both pending',
+  );
+  await sleep(1100); // Commit times have one-second precision.
+  git('add', 'second.txt');
+  git('commit', '-qm', 'reviewed second.txt', '--', 'second.txt');
+  await waitFor(() => !api.model.isPending(file('second.txt')), 'committed file reviewed');
+  assert.equal(api.model.isPending(file('a.txt')), true, 'uncommitted file still to review');
 });
 
 async function run() {

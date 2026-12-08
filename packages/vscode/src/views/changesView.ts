@@ -15,8 +15,10 @@ export type ChangesNode =
       files: FileState[];
       collapsed: boolean;
       icon?: string;
+      /** Set on a prompt's group: its files are shown with that prompt's changes. */
+      turn?: number;
     }
-  | { kind: 'file'; file: FileState; parent?: string };
+  | { kind: 'file'; file: FileState; parent?: string; turn?: number };
 
 export interface ChangesFilters {
   toReviewOnly: boolean;
@@ -85,7 +87,7 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
 
   getChildren(node?: ChangesNode): ChangesNode[] {
     if (node?.kind === 'group')
-      return node.files.map((file) => ({ kind: 'file', file, parent: node.id }));
+      return node.files.map((file) => ({ kind: 'file', file, parent: node.id, turn: node.turn }));
     if (node) return [];
     const files = this.visibleFiles();
     const s = settings();
@@ -128,7 +130,12 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
         const cmd = f.entry.changes[0]?.command ?? 'formatter';
         formatting.set(cmd, [...(formatting.get(cmd) ?? []), f]);
       } else if (hideFormatting && f.entry.generated) generated.push(f);
-      else byTurn.set(f.entry.firstTurn, [...(byTurn.get(f.entry.firstTurn) ?? []), f]);
+      else
+        // A file changed by several prompts is listed under each of them.
+        for (const n of f.entry.turns.length ? f.entry.turns : [f.entry.firstTurn]) {
+          if (this.filters.toReviewOnly && !f.pendingTurns.has(n)) continue;
+          byTurn.set(n, [...(byTurn.get(n) ?? []), f]);
+        }
     }
     const nodes: ChangesNode[] = [];
     for (const [n, fs] of [...byTurn.entries()].toSorted(([a], [b]) => a - b)) {
@@ -149,6 +156,7 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
         files: fs,
         collapsed: false,
         icon: 'comment',
+        turn: n,
       });
     }
     for (const [cmd, fs] of formatting) {
@@ -199,9 +207,11 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
       item.description = node.description;
       item.tooltip = node.tooltip;
       item.iconPath = node.icon ? new vscode.ThemeIcon(node.icon) : undefined;
-      item.contextValue = node.files.some((f) => this.model.isPending(f))
-        ? 'group-pending'
-        : 'group';
+      const pending =
+        node.turn === undefined
+          ? node.files.some((f) => this.model.isPending(f))
+          : node.files.some((f) => this.pendingIn(f, node.turn));
+      item.contextValue = `${node.turn === undefined ? 'group' : 'turn'}${pending ? '-pending' : ''}`;
       return item;
     }
     const f = node.file;
@@ -211,11 +221,17 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
     const dir = isOutsideWorkspace(f.entry.path)
       ? path.dirname(f.entry.path)
       : path.posix.dirname(f.entry.path);
-    const counts = f.content ? f.content : `+${f.totals.added} −${f.totals.removed}`;
-    const pending = this.model.isPending(f);
+    const t = node.turn === undefined ? undefined : f.turnStats.get(node.turn);
+    const counts = f.content ? f.content : `+${(t ?? f.totals).added} −${(t ?? f.totals).removed}`;
+    const pending = this.pendingIn(f, node.turn);
     item.description = `${counts}  ${dir === '.' ? '' : truncate(dir, 40)}${pending ? '' : '  ✓'}`;
-    item.tooltip = fileTooltip(f, pending);
-    item.contextValue = ['file', pending ? 'pending' : 'reviewed', f.restorable ? 'restorable' : '']
+    item.tooltip = fileTooltip(f, pending, node.turn, t);
+    item.contextValue = [
+      'file',
+      pending ? 'pending' : 'reviewed',
+      f.restorable ? 'restorable' : '',
+      node.turn === undefined ? '' : 'inturn',
+    ]
       .filter(Boolean)
       .join('-');
     item.command = {
@@ -224,6 +240,12 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
       arguments: [f.uri.toString()],
     };
     return item;
+  }
+
+  /** Whether the file has changes to review (from this prompt, under a prompt's group). */
+  private pendingIn(f: FileState, turn: number | undefined): boolean {
+    if (!this.model.isPending(f)) return false;
+    return turn === undefined || f.pendingTurns.has(turn);
   }
 
   getParent(node: ChangesNode): ChangesNode | undefined {
@@ -246,15 +268,22 @@ function escapeMd(s: string): string {
   return s.replace(/[\\`*_[\]<>]/g, '\\$&');
 }
 
-function fileTooltip(f: FileState, pending: boolean): vscode.MarkdownString {
+function fileTooltip(
+  f: FileState,
+  pending: boolean,
+  turn?: number,
+  turnStats?: { added: number; removed: number },
+): vscode.MarkdownString {
   const md = new vscode.MarkdownString();
   const name = f.entry.oldPath ? `${f.entry.oldPath} → ${f.entry.path}` : f.entry.path;
   md.appendMarkdown(`**${escapeMd(name)}** · ${STATUS_WORD[f.status]}\n\n`);
   if (f.content) md.appendMarkdown(`Content not stored (${f.content}).\n\n`);
-  else
+  else {
+    if (turnStats) md.appendMarkdown(`+${turnStats.added} −${turnStats.removed} in T${turn} · `);
     md.appendMarkdown(
       `+${f.totals.added} −${f.totals.removed} in this chat · ${pending ? `${f.pending.length} to review` : 'reviewed'}\n\n`,
     );
+  }
   md.appendMarkdown(
     `Turns: ${f.entry.turns.map((t) => `T${t}`).join(', ')} · ${f.entry.changes.length} step${f.entry.changes.length === 1 ? '' : 's'}`,
   );

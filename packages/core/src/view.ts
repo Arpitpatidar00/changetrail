@@ -56,6 +56,12 @@ export interface TurnEntry {
   endedAt?: string;
   summary?: string;
   durationMs?: number;
+  /**
+   * Closed without Claude Code's end-of-turn event: the prompt was interrupted
+   * (Stop never fires then), or the end was not reported. `endedAt` is the
+   * turn's last activity.
+   */
+  interrupted?: boolean;
   steps: Step[];
 }
 
@@ -92,6 +98,17 @@ export function buildView(meta: SessionMeta, events: readonly ChatEvent[]): Sess
   const tasks = new Map<string, TaskItem>();
   let lastSeq = 0;
   let ended = false;
+  /** Latest event time per turn, to close turns that never got a turn_end. */
+  const lastActivity = new Map<number, string>();
+  const closeOpenTurns = (before: number) => {
+    for (const t of turns.values()) {
+      if (t.turn >= before || t.endedAt || !t.startedAt) continue;
+      t.endedAt = lastActivity.get(t.turn) ?? t.startedAt;
+      t.interrupted = true;
+      const ms = Date.parse(t.endedAt) - Date.parse(t.startedAt);
+      if (ms >= 0) t.durationMs = ms;
+    }
+  };
 
   const turnOf = (n: number): TurnEntry => {
     let t = turns.get(n);
@@ -104,8 +121,11 @@ export function buildView(meta: SessionMeta, events: readonly ChatEvent[]): Sess
 
   for (const ev of events) {
     lastSeq = Math.max(lastSeq, ev.seq);
+    if (ev.type !== 'turn_start' && ev.type !== 'session_end') lastActivity.set(ev.turn, ev.ts);
     switch (ev.type) {
       case 'turn_start': {
+        // A new prompt means every earlier one is over, reported or not.
+        closeOpenTurns(ev.turn);
         const t = turnOf(ev.turn);
         t.prompt = ev.prompt;
         t.promptId = ev.promptId;
@@ -197,6 +217,7 @@ export function buildView(meta: SessionMeta, events: readonly ChatEvent[]): Sess
       }
       case 'session_end':
         ended = true;
+        closeOpenTurns(Number.POSITIVE_INFINITY);
         break;
     }
   }

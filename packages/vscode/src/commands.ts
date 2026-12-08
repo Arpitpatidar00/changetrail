@@ -345,6 +345,26 @@ export function registerCommands(s: Services): void {
     for (const f of files) await review.acceptFile(f);
     if (files.length === 1 && files[0]) await afterAction(files[0]);
   });
+  reg('acceptInTurn', async (arg?: unknown, multi?: unknown) => {
+    const nodes = (Array.isArray(multi) && multi.length > 1 ? multi : [arg]) as ChangesNode[];
+    let accepted = 0;
+    let mixed = 0;
+    for (const node of nodes) {
+      if (!node || !('kind' in node) || node.turn === undefined) continue;
+      const r = await review.acceptTurn(node.kind === 'file' ? [node.file] : node.files, node.turn);
+      accepted += r.accepted;
+      mixed += r.mixed;
+    }
+    if (accepted)
+      void vscode.window.setStatusBarMessage(
+        `$(check) Accepted ${accepted} change${accepted === 1 ? '' : 's'} from this prompt`,
+        3000,
+      );
+    if (mixed)
+      void vscode.window.showInformationMessage(
+        `ChangeTrail: ${mixed} change${mixed === 1 ? ' mixes' : 's mix'} this prompt's edits with another prompt's, so ${mixed === 1 ? 'it stays' : 'they stay'} to review. Accept ${mixed === 1 ? 'it' : 'them'} in the file.`,
+      );
+  });
   reg('rejectFile', async (arg?: unknown, multi?: unknown) => {
     const files = filesFrom(arg, multi);
     if (files.length > 1) await review.rejectAll(files);
@@ -390,7 +410,7 @@ export function registerCommands(s: Services): void {
       [
         {
           label: 'Turn',
-          description: 'by the prompt that first changed each file',
+          description: 'by the prompt that changed each file',
           value: 'turn' as GroupBy,
         },
         { label: 'Folder', value: 'folder' as GroupBy },
@@ -411,6 +431,7 @@ export function registerCommands(s: Services): void {
     const box = s.scm.inputBox;
     if (await commitChat(model, box?.value)) {
       if (box) box.value = '';
+      await review.syncCommitted(true);
     }
   });
   reg('exportSummary', () => exportSummary(model));

@@ -12,7 +12,7 @@ import {
   isWhitespaceOnly,
   stats,
   stripBom,
-  traceOrigins,
+  traceProvenance,
   versionChain,
   type Blob,
   type ContentFlag,
@@ -21,6 +21,7 @@ import {
   type FileStatus,
   type Hunk,
   type Origin,
+  type Provenance,
   type ReviewState,
   type SessionMeta,
   type SessionView,
@@ -59,6 +60,10 @@ export interface FileState {
   pending: PendingHunk[];
   /** Pending changes you made yourself (hidden when treatMyEditsAsReviewed). */
   hiddenMine: number;
+  /** Claude's +/− per prompt (turn), for files changed in more than one prompt. */
+  turnStats: Map<number, DiffStats>;
+  /** Prompts (turns) with changes in this file still to review. */
+  pendingTurns: Set<number>;
   content?: ContentFlag;
   restorable: boolean;
   large: boolean;
@@ -90,6 +95,8 @@ export class ChatModel implements vscode.Disposable {
   private readonly subs: vscode.Disposable[] = [];
   private readonly docTimers = new Map<string, NodeJS.Timeout>();
   private refreshTimer: NodeJS.Timeout | undefined;
+  /** Diff stats per blob pair (blobs never change). */
+  private readonly statsCache = new Map<string, DiffStats>();
 
   constructor(private readonly workspaces: Workspaces) {
     this.subs.push(
@@ -268,6 +275,8 @@ export class ChatModel implements vscode.Disposable {
         totals: { added: 0, removed: 0 },
         pending: [],
         hiddenMine: 0,
+        turnStats: new Map(),
+        pendingTurns: new Set(reviewBase !== entry.lastAfter ? entry.turns : []),
         content: entry.content,
         restorable: false,
         large: false,
@@ -295,12 +304,18 @@ export class ChatModel implements vscode.Disposable {
     const pending: PendingHunk[] = [];
     let hiddenMine = 0;
     for (const h of hunks) {
-      const o = origins ? hunkOrigins(h, origins) : [];
+      const o = origins ? hunkOrigins(h, origins.lines, origins.gaps) : [];
       if (treatMine && origins && o.length > 0 && !o.some(isClaudeOrigin)) {
         hiddenMine++;
         continue;
       }
       pending.push({ hunk: h, id: hunkId(h), origins: o, whitespaceOnly: isWhitespaceOnly(h) });
+    }
+    const pendingTurns = new Set<number>();
+    for (const ph of pending) {
+      const turns = ph.origins.filter(isClaudeOrigin).flatMap((o) => (o.turn ? [o.turn] : []));
+      // No line history (large file): any of the file's prompts may own it.
+      for (const t of turns.length ? turns : entry.turns) pendingTurns.add(t);
     }
     return {
       entry,
@@ -314,18 +329,46 @@ export class ChatModel implements vscode.Disposable {
       totals: stats(totalHunks),
       pending,
       hiddenMine,
+      turnStats: await this.turnStats(root, entry),
+      pendingTurns,
       restorable,
       large,
     };
   }
 
-  /** Provenance: which version introduced each live line (a small `git blame`). */
+  /** Claude's +/− in each prompt: first `before` → last `after` of that prompt. */
+  private async turnStats(root: RootStore, entry: FileEntry): Promise<Map<number, DiffStats>> {
+    const out = new Map<number, DiffStats>();
+    if (entry.content || entry.turns.length < 2) return out;
+    const span = new Map<number, { before: string | null; after: string | null }>();
+    for (const c of entry.changes) {
+      const s = span.get(c.turn);
+      if (s) s.after = c.after;
+      else span.set(c.turn, { before: c.before, after: c.after });
+    }
+    for (const [turn, { before, after }] of span) {
+      const key = `${before}:${after}`;
+      let s = this.statsCache.get(key);
+      if (!s) {
+        const [a, b] = await Promise.all([root.blobs.text(before), root.blobs.text(after)]);
+        s = stats(diffTexts(stripBom(a ?? ''), stripBom(b ?? '')));
+        this.statsCache.set(key, s);
+      }
+      out.set(turn, s);
+    }
+    return out;
+  }
+
+  /**
+   * Provenance: which version introduced each live line (a small `git blame`),
+   * and which version deleted lines where.
+   */
   private async lineOrigins(
     root: RootStore,
     entry: FileEntry,
     liveText: string,
     wanted: boolean,
-  ): Promise<Origin[] | undefined> {
+  ): Promise<Provenance | undefined> {
     if (!wanted) return undefined;
     const shas = new Set<string>();
     if (entry.baseline) shas.add(entry.baseline);
@@ -338,7 +381,7 @@ export class ChatModel implements vscode.Disposable {
       [...shas].map(async (s) => texts.set(s, stripBom((await root.blobs.text(s)) ?? ''))),
     );
     const chain = versionChain(entry, (sha) => texts.get(sha) ?? '', stripBom(liveText));
-    return traceOrigins(chain);
+    return traceProvenance(chain);
   }
 
   /** Whether a path belongs to the active chat's workspace. */

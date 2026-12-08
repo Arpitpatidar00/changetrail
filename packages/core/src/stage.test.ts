@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanGitEnv } from './git.js';
-import { stageChatChanges, stagedPaths } from './stage.js';
+import { gitBlobIds, headBlobIds, headCommit, stageChatChanges, stagedPaths } from './stage.js';
 
 let root: string;
 const git = (...args: string[]) =>
@@ -79,5 +79,45 @@ describe('stageChatChanges', () => {
       },
     ]);
     expect(staged('a.txt')).toBe(accepted);
+  });
+});
+
+describe('commit detection (read-only)', () => {
+  it('gitBlobIds matches the ids git stores, including the LF form of CRLF text', () => {
+    write('crlf.txt', 'a\r\nb\r\n');
+    write('lf.txt', 'a\nb\n');
+    const raw = git('hash-object', '--no-filters', 'crlf.txt').trim();
+    const lf = git('hash-object', '--no-filters', 'lf.txt').trim();
+    expect(gitBlobIds(Buffer.from('a\r\nb\r\n'))).toEqual([raw, lf]);
+    expect(gitBlobIds(Buffer.from('a\nb\n'))).toEqual([lf]);
+  });
+
+  it('headBlobIds reads HEAD ids for the given paths only', () => {
+    write('b c.txt', 'spaced\n');
+    write('[x].txt', 'brackets\n');
+    git('add', '-A');
+    git('commit', '-qm', 'more');
+    const ids = headBlobIds(root, ['a.txt', 'b c.txt', '[x].txt', 'missing.txt']);
+    expect(ids.get('a.txt')).toBe(git('rev-parse', 'HEAD:a.txt').trim());
+    expect(ids.get('b c.txt')).toBe(git('rev-parse', 'HEAD:b c.txt').trim());
+    expect(ids.get('[x].txt')).toBe(git('rev-parse', 'HEAD:[x].txt').trim());
+    expect(ids.has('missing.txt')).toBe(false);
+    expect(gitBlobIds(Buffer.from('one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n'))).toContain(
+      ids.get('a.txt'),
+    );
+  });
+
+  it('headCommit gives the HEAD id and time', () => {
+    const h = headCommit(root);
+    expect(h?.id).toBe(git('rev-parse', 'HEAD').trim());
+    expect(Math.abs(Date.now() - h!.time.getTime())).toBeLessThan(60_000);
+  });
+
+  it('a repository without commits has no HEAD', () => {
+    const empty = mkdtempSync(path.join(tmpdir(), 'changetrail-empty-'));
+    spawnSync('git', ['init', '-q'], { cwd: empty, env: cleanGitEnv() });
+    expect(headCommit(empty)).toBeUndefined();
+    expect(headBlobIds(empty, ['a.txt']).size).toBe(0);
+    rmSync(empty, { recursive: true, force: true });
   });
 });

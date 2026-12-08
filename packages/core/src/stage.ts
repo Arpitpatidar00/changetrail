@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cleanGitEnv } from './git.js';
 import { unifiedPatch } from './patch.js';
 
@@ -104,4 +105,50 @@ export function stagedPaths(root: string): string[] {
 export function commit(root: string, message: string): { ok: boolean; error?: string } {
   const r = git(root, ['commit', '-q', '-m', message]);
   return r.ok ? { ok: true } : { ok: false, error: r.err };
+}
+
+/** The commit HEAD points at and its committer time (read-only). */
+export function headCommit(root: string): { id: string; time: Date } | undefined {
+  const r = git(root, ['log', '-1', '--format=%H %ct', 'HEAD']);
+  const [id, secs] = r.out.trim().split(' ');
+  if (!r.ok || !id || !secs) return undefined;
+  return { id, time: new Date(Number(secs) * 1000) };
+}
+
+/**
+ * Blob ids of these workspace-relative paths at HEAD (read-only `git ls-tree`).
+ * Paths missing from HEAD are absent from the map.
+ */
+export function headBlobIds(root: string, paths: readonly string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  if (paths.length === 0) return out;
+  const r = spawnSync('git', ['ls-tree', '-z', 'HEAD', '--', ...paths], {
+    cwd: root,
+    env: { ...cleanGitEnv(), GIT_LITERAL_PATHSPECS: '1' },
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (r.status !== 0) return out;
+  for (const rec of (r.stdout ?? '').split('\0')) {
+    // "<mode> <type> <id>\t<path>"
+    const tab = rec.indexOf('\t');
+    if (tab < 0) continue;
+    const [, type, id] = rec.slice(0, tab).split(' ');
+    if (type === 'blob' && id) out.set(rec.slice(tab + 1), id);
+  }
+  return out;
+}
+
+/**
+ * The blob ids git could store for these bytes: as they are, and with CRLF
+ * turned into LF (what `core.autocrlf` / `text=auto` commit). `algorithm`
+ * follows the repository's object format (40 hex = sha1, 64 = sha256).
+ */
+export function gitBlobIds(bytes: Uint8Array, algorithm: 'sha1' | 'sha256' = 'sha1'): string[] {
+  const id = (b: Uint8Array) =>
+    createHash(algorithm).update(`blob ${b.length}\0`).update(b).digest('hex');
+  const ids = [id(bytes)];
+  const text = Buffer.from(bytes).toString('latin1');
+  if (text.includes('\r\n')) ids.push(id(Buffer.from(text.replaceAll('\r\n', '\n'), 'latin1')));
+  return ids;
 }

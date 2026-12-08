@@ -107,9 +107,18 @@
       const summary = el('div', 'summary');
       summary.append(
         el('span', 'what', '✓ All changes reviewed'),
-        button('Open all changes', 'btn', 'openAll', 'See every change of this chat in one diff view'),
+        button(
+          'Open all changes',
+          'btn',
+          'openAll',
+          'See every change of this chat in one diff view',
+        ),
       );
-      const chat = el('div', 'chat muted', `${s.title} · ${s.files} file${plural(s.files)} changed `);
+      const chat = el(
+        'div',
+        'chat muted',
+        `${s.title} · ${s.files} file${plural(s.files)} changed `,
+      );
       chat.append(stats(s.added, s.removed));
       done.append(summary, chat);
       app.append(done);

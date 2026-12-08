@@ -2,7 +2,7 @@
   "name": "changetrail",
   "displayName": "ChangeTrail: Review Claude Code changes per chat",
   "description": "See exactly what each Claude Code chat changed, grouped by prompt, and accept or reject it inline.",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "publisher": "changetrail",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -177,6 +177,12 @@
         "icon": "$(check)"
       },
       {
+        "command": "changetrail.acceptInTurn",
+        "title": "Accept this prompt's changes",
+        "category": "ChangeTrail",
+        "icon": "$(check)"
+      },
+      {
         "command": "changetrail.rejectFile",
         "title": "Reject file",
         "category": "ChangeTrail",
@@ -311,6 +317,10 @@
         {
           "command": "changetrail.pinChat",
           "when": "false"
+        },
+        {
+          "command": "changetrail.acceptInTurn",
+          "when": "false"
         }
       ],
       "view/title": [
@@ -398,7 +408,12 @@
       "view/item/context": [
         {
           "command": "changetrail.acceptFile",
-          "when": "view == changetrail.changes && viewItem =~ /pending/",
+          "when": "view == changetrail.changes && viewItem =~ /^file-pending(?!.*-inturn)/",
+          "group": "inline@1"
+        },
+        {
+          "command": "changetrail.acceptInTurn",
+          "when": "view == changetrail.changes && (viewItem == turn-pending || viewItem =~ /^file-pending.*-inturn$/)",
           "group": "inline@1"
         },
         {
@@ -413,7 +428,7 @@
         },
         {
           "command": "changetrail.acceptFile",
-          "when": "view == changetrail.changes && viewItem =~ /group/",
+          "when": "view == changetrail.changes && viewItem == group-pending",
           "group": "inline@1"
         },
         {
@@ -558,6 +573,11 @@
           "type": "boolean",
           "default": true,
           "description": "Changes you made yourself are not listed as pending review."
+        },
+        "changetrail.treatCommittedAsReviewed": {
+          "type": "boolean",
+          "default": true,
+          "description": "Files you commit exactly as they are count as reviewed. Commits made while Claude was working on a prompt are ignored (Claude may have committed its own changes)."
         },
         "changetrail.autoAdvance": {
           "type": "boolean",

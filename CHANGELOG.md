@@ -1,9 +1,15 @@
 # Changelog
 
-## 0.3.4
+## 0.3.5
 
-- The Review card now lists only what is left to review, with line counts for those changes only. Accepted files leave the card, and after **Accept all** it shows **All changes reviewed**. The full chat history is still in the Changes and Timeline views.
-- A new prompt in the same chat no longer looks like it brings back changes you already accepted: the card shows just the new prompt's changes.
+- **Reject all and Reject file keep what you accepted.** They undo only the changes still to review; changes you accepted and your own edits stay. A file with nothing accepted is still restored to its exact bytes from before the chat.
+- **Accept one prompt's changes.** A file changed by several prompts is now listed under each of them in the Changes view, with that prompt's line counts. ✓ on a prompt accepts only that prompt's changes (it used to accept whole files).
+- **Committed means reviewed.** A file you commit exactly as it is counts as reviewed, whether you commit with ChangeTrail or any other git tool. Commits made while Claude is working on a prompt are ignored, so Claude committing its own work does not hide it from review. Turn off with `changetrail.treatCommittedAsReviewed`.
+- Lines Claude deletes are always listed for review. A pure deletion used to be credited to the line next to it, so it could be hidden as your own edit.
+- A stopped prompt no longer spins forever in the Timeline: it shows as stopped when the next prompt starts or the chat ends (Claude Code does not report the end of an interrupted prompt). The CLI log marks it too.
+- The Review card lists only what is left to review, with line counts for those changes only. Accepted files leave the card, and after **Accept all** it shows **All changes reviewed** with a button to open all changes.
+- A new prompt in the same chat shows only its own changes; changes you already accepted stay accepted.
+- Pending prompt groups no longer show two Accept buttons. The README now gives the right default for `changetrail.reviewMode` (`inlineDiff`).
 
 ## 0.3.3
 
