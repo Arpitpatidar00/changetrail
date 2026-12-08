@@ -41,6 +41,7 @@ const ACTIONS: Record<string, string> = {
   rejectAll: 'changetrail.rejectAll',
   review: 'changetrail.nextChange',
   walkthrough: 'changetrail.walkthrough',
+  openAll: 'changetrail.openAllChanges',
 };
 
 export function reviewSnapshot(model: ChatModel): ReviewSnapshot | undefined {
