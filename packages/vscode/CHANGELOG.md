@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4
+
+- The Review card now lists only what is left to review, with line counts for those changes only. Accepted files leave the card, and after **Accept all** it shows **All changes reviewed**. The full chat history is still in the Changes and Timeline views.
+- A new prompt in the same chat no longer looks like it brings back changes you already accepted: the card shows just the new prompt's changes.
+
 ## 0.3.3
 
 - Marketplace page: install links for VS Code and Open VSX, a "Why I built this" section, and better search keywords.

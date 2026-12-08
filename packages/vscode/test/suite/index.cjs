@@ -2,7 +2,7 @@
 // each test is an async function; the first failure rejects run().
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { existsSync, readFileSync } = require('node:fs');
+const { existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const vscode = require('vscode');
@@ -221,6 +221,78 @@ test('review state survives a reload of the model', async () => {
   const f = file('a.txt');
   assert.ok(f, 'a.txt still listed');
   assert.equal(f.pending.length, 0, 'still reviewed after reload');
+});
+
+// A later prompt in the same chat, recorded by the real recorder while VS Code runs.
+const recorder = path.resolve(__dirname, '../../../../plugin/dist/recorder.cjs');
+let toolN = 100;
+function hook(event, fields = {}) {
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
+  for (const k of Object.keys(env)) if (k.startsWith('GIT_')) delete env[k];
+  const r = spawnSync(process.execPath, [recorder], {
+    input: JSON.stringify({
+      session_id: 'it-session-1',
+      cwd: root,
+      prompt_id: 'p-next',
+      hook_event_name: event,
+      ...fields,
+    }),
+    env: { ...env, ELECTRON_RUN_AS_NODE: '1' },
+  });
+  assert.equal(r.status, 0, `hook ${event}: ${r.stderr}`);
+}
+function claudeEdit(rel, effect) {
+  const id = `toolu_${++toolN}`;
+  const input = { file_path: abs(rel) };
+  hook('PreToolUse', { tool_name: 'Edit', tool_input: input, tool_use_id: id });
+  effect();
+  hook('PostToolUse', { tool_name: 'Edit', tool_input: input, tool_use_id: id, tool_response: {} });
+}
+
+test('after everything is reviewed the card shows nothing left to review', async () => {
+  await waitFor(() => api.model.totals().toReview === 0, 'all reviewed');
+  const s = api.reviewCard.snapshot();
+  assert.equal(s.toReview, 0);
+  assert.deepEqual(s.rows, [], 'reviewed files leave the card');
+  assert.equal(s.files, 1, 'the chat totals are kept');
+});
+
+test('a new prompt in the same chat shows only its own changes to review', async () => {
+  hook('UserPromptSubmit', { prompt: 'Now rename line 10' });
+  claudeEdit('a.txt', () =>
+    writeFileSync(abs('a.txt'), readFileSync(abs('a.txt'), 'utf8').replace('line 10\n', 'LINE TEN\n')),
+  );
+  claudeEdit('second.txt', () => writeFileSync(abs('second.txt'), 'from prompt two\n'));
+  hook('Stop', { last_assistant_message: 'Renamed line 10 and added second.txt.' });
+
+  await waitFor(
+    () => file('second.txt') && file('a.txt')?.liveText?.includes('LINE TEN'),
+    'prompt two recorded',
+  );
+  const a = file('a.txt');
+  assert.equal(a.pending.length, 1, 'only the new change in a.txt is pending');
+  assert.deepEqual(a.pending[0].hunk.added, ['LINE TEN\n']);
+
+  const s = api.reviewCard.snapshot();
+  assert.equal(s.toReview, 2);
+  assert.deepEqual(
+    s.rows.map((r) => [r.name, r.added, r.removed]).sort(),
+    [
+      ['a.txt', 1, 1],
+      ['second.txt', 1, 0],
+    ],
+    'rows count only the changes still to review',
+  );
+  assert.deepEqual([s.pendingAdded, s.pendingRemoved], [2, 1]);
+});
+
+test('accept all clears the card, and accepted changes stay accepted', async () => {
+  await vscode.commands.executeCommand('changetrail.acceptAll');
+  await waitFor(() => api.model.totals().toReview === 0, 'accept all');
+  assert.deepEqual(api.reviewCard.snapshot().rows, []);
+  await api.model.refresh();
+  assert.equal(api.model.totals().toReview, 0, 'still reviewed after a reload');
+  assert.equal(file('a.txt').pending.length, 0);
 });
 
 async function run() {

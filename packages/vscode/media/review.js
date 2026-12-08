@@ -32,6 +32,11 @@
     return b;
   }
 
+  /** @param {number} n */
+  function plural(n) {
+    return n === 1 ? '' : 's';
+  }
+
   /** @param {number} added @param {number} removed */
   function stats(added, removed) {
     const s = el('span', 'stat');
@@ -95,21 +100,35 @@
       );
       return;
     }
+    if (s.toReview === 0) {
+      // Everything is reviewed: no rows, no Accept/Reject, just the chat's totals.
+      const done = el('section', 'card done-card');
+      done.setAttribute('aria-label', 'Chat changes');
+      const summary = el('div', 'summary');
+      summary.append(
+        el('span', 'what', '✓ All changes reviewed'),
+        button('Walkthrough', 'btn', 'walkthrough', 'Step through every change of this chat'),
+      );
+      const chat = el('div', 'chat muted', `${s.title} · ${s.files} file${plural(s.files)} changed `);
+      chat.append(stats(s.added, s.removed));
+      done.append(summary, chat);
+      app.append(done);
+      return;
+    }
+
     const card = el('section', `card${collapsed ? ' collapsed' : ''}`);
-    card.setAttribute('aria-label', 'Chat changes');
+    card.setAttribute('aria-label', 'Changes to review');
 
     const summary = el('div', 'summary');
-    const what = el('span', 'what', `${s.files} file${s.files === 1 ? '' : 's'} changed `);
-    what.append(stats(s.added, s.removed));
-    summary.append(
-      what,
-      button('Review', 'btn', s.toReview ? 'review' : 'walkthrough', 'Go to the next change'),
-    );
+    const what = el('span', 'what', `${s.toReview} file${plural(s.toReview)} to review `);
+    what.append(stats(s.pendingAdded, s.pendingRemoved));
+    summary.append(what, button('Review', 'btn', 'review', 'Go to the next change'));
 
+    const reviewed = s.files - s.toReview;
     const chat = el(
       'div',
       'chat muted',
-      `${s.title} · ${s.toReview ? `${s.toReview} to review` : 'all reviewed'}`,
+      `${s.title}${reviewed ? ` · ${reviewed} file${plural(reviewed)} already reviewed` : ''}`,
     );
 
     const list = el('ul', 'rows');
@@ -120,7 +139,7 @@
     count.type = 'button';
     count.setAttribute('aria-expanded', String(!collapsed));
     count.append(
-      el('span', '', `${s.files} File${s.files === 1 ? '' : 's'} With Changes`),
+      el('span', '', `${s.toReview} File${plural(s.toReview)} To Review`),
       el('span', 'chevron', '⌃'),
     );
     count.addEventListener('click', () => {
@@ -131,7 +150,6 @@
     });
     const reject = button('Reject all', 'btn text', 'rejectAll', 'Undo every change of this chat');
     const accept = button('Accept all', 'btn primary', 'acceptAll', 'Mark every change reviewed');
-    reject.disabled = accept.disabled = s.toReview === 0;
     footer.append(count, reject, accept);
 
     card.append(summary, chat, list, footer);

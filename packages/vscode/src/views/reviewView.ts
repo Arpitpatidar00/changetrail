@@ -1,9 +1,12 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
-import { sessionTitle } from '@changetrail/core';
+import { sessionTitle, stats } from '@changetrail/core';
 import type { ChatModel } from '../model/chatModel';
 
-/** One file row of the review card. Text only: the webview renders it via textContent. */
+/**
+ * One file row of the review card: a file with changes still to review.
+ * `added`/`removed` count only those changes. Text only: the webview renders it via textContent.
+ */
 export interface ReviewRow {
   uri: string;
   name: string;
@@ -17,10 +20,15 @@ export interface ReviewRow {
 /** What the card shows; also returned by the extension API for tests. */
 export interface ReviewSnapshot {
   title: string;
+  /** Files the chat changed, and its line totals (baseline → now). */
   files: number;
   added: number;
   removed: number;
+  /** Files with changes still to review, and the lines in those changes. */
   toReview: number;
+  pendingAdded: number;
+  pendingRemoved: number;
+  /** Only the files still to review: accepted files leave the card. */
   rows: ReviewRow[];
 }
 
@@ -39,31 +47,42 @@ export function reviewSnapshot(model: ChatModel): ReviewSnapshot | undefined {
   const active = model.active;
   if (!active) return undefined;
   const t = model.totals();
-  const rows = model.fileStates().map((f) => {
-    const dir = path.posix.dirname(f.entry.path);
-    return {
-      uri: f.uri.toString(),
-      name: path.posix.basename(f.entry.path),
-      dir: dir === '.' ? '' : dir,
-      status: f.status,
-      added: f.totals.added,
-      removed: f.totals.removed,
-      pending: model.isPending(f),
-    };
-  });
+  let pendingAdded = 0;
+  let pendingRemoved = 0;
+  const rows = model
+    .fileStates()
+    .filter((f) => model.isPending(f))
+    .map((f) => {
+      const p = stats(f.pending.map((ph) => ph.hunk));
+      pendingAdded += p.added;
+      pendingRemoved += p.removed;
+      const dir = path.posix.dirname(f.entry.path);
+      return {
+        uri: f.uri.toString(),
+        name: path.posix.basename(f.entry.path),
+        dir: dir === '.' ? '' : dir,
+        status: f.status,
+        added: p.added,
+        removed: p.removed,
+        pending: true,
+      };
+    });
   return {
     title: sessionTitle(active.meta, 80),
     files: t.files,
     added: t.added,
     removed: t.removed,
     toReview: t.toReview,
+    pendingAdded,
+    pendingRemoved,
     rows,
   };
 }
 
 /**
- * The "N files changed +A −R" card: the chat's files with their line counts,
- * Accept/Reject per file on hover, and Reject all / Accept all.
+ * The review card: the files with changes still to review, their line counts,
+ * Accept/Reject per file on hover, and Reject all / Accept all. Once everything
+ * is reviewed it collapses to "All changes reviewed".
  */
 export class ReviewView implements vscode.WebviewViewProvider, vscode.Disposable {
   static readonly id = 'changetrail.review';
