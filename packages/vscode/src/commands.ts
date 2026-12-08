@@ -5,6 +5,7 @@ import type { ChatModel, FileState, PendingHunk } from './model/chatModel';
 import type { ReviewService } from './review/reviewService';
 import type { Workspaces } from './store/workspaces';
 import type { ChangesNode, ChangesView } from './views/changesView';
+import type { SessionNode } from './views/sessionsView';
 import type { ChatScm } from './scm/chatScm';
 import { baseUri, blobUri } from './editor/contentProvider';
 import { hunkLineRange } from './editor/decorations';
@@ -28,6 +29,7 @@ export interface Services {
 }
 
 const INLINE_CONSENT = 'changetrail.inlineDiffConsent';
+const OFFERED_REJECT_NOTES = 'changetrail.offeredRejectNotes';
 
 /** Files a menu/lens/tree argument refers to: uri string, Uri, tree node or SCM resource. */
 function filesOf(model: ChatModel, a: unknown): FileState[] {
@@ -111,6 +113,33 @@ export function registerCommands(s: Services): void {
       target = { file: next, ph };
     }
     await showHunk(target.file, target.ph);
+  };
+
+  /**
+   * After a reject: with reject notes on, an optional "Why?" that Claude sees
+   * on the next prompt; with them off, offers once to turn them on.
+   */
+  const askWhyRejected = async (storePath: string): Promise<void> => {
+    const cfg = settings();
+    if (!cfg.askWhyOnReject) return;
+    if (!cfg.injectRejectNotes) {
+      if (ctx.globalState.get(OFFERED_REJECT_NOTES)) return;
+      await ctx.globalState.update(OFFERED_REJECT_NOTES, true);
+      const pick = await vscode.window.showInformationMessage(
+        "ChangeTrail: tell Claude which changes you reject (and why), so it doesn't make them again on your next prompt?",
+        'Turn on',
+        'Not now',
+      );
+      if (pick === 'Turn on') await updateSetting('injectRejectNotes', true);
+      return;
+    }
+    const why = await vscode.window.showInputBox({
+      title: 'Why did you reject this change? (optional)',
+      prompt:
+        'Claude sees this on your next prompt, so it does not make the change again. Esc skips.',
+      placeHolder: 'e.g. keep the old API; this function must stay synchronous',
+    });
+    if (why?.trim()) await review.noteLatestRejection(storePath, why);
   };
 
   const afterAction = async (file: FileState): Promise<void> => {
@@ -269,6 +298,44 @@ export function registerCommands(s: Services): void {
   reg('pinChat', (node?: { meta: { sessionId: string } }) =>
     model.select(node?.meta.sessionId ?? model.active?.meta.sessionId),
   );
+  /** The chat a Chats-list item (or, without one, the open chat) refers to. */
+  const chatFrom = (node?: SessionNode): SessionNode | undefined =>
+    node?.meta && node.root
+      ? node
+      : model.active
+        ? { root: model.active.root, meta: model.active.meta }
+        : undefined;
+  reg('renameChat', async (node?: SessionNode) => {
+    const chat = chatFrom(node);
+    if (!chat) return;
+    const title = await vscode.window.showInputBox({
+      title: 'Rename chat',
+      prompt: 'Leave empty to go back to the automatic name.',
+      value: sessionTitle(chat.meta, 200),
+    });
+    if (title === undefined) return;
+    chat.root.store.renameSession(chat.meta.sessionId, title);
+    s.workspaces.refresh();
+    model.scheduleRefresh(0);
+  });
+  reg('deleteChat', async (node?: SessionNode) => {
+    const chat = chatFrom(node);
+    if (!chat) return;
+    const live = model.isLive(chat.meta);
+    const ok = await vscode.window.showWarningMessage(
+      `Delete the recording of "${sessionTitle(chat.meta, 60)}"?`,
+      {
+        modal: true,
+        detail: `Your project files are not changed. ChangeTrail forgets what this chat changed and what you reviewed in it.${live ? ' Claude is still working in it, so anything it changes next is recorded again.' : ''}`,
+      },
+      'Delete recording',
+    );
+    if (ok !== 'Delete recording') return;
+    chat.root.store.deleteSession(chat.meta.sessionId);
+    if (model.pinnedId === chat.meta.sessionId) model.select(undefined);
+    s.workspaces.refresh();
+    model.scheduleRefresh(0);
+  });
   reg('refresh', async () => {
     s.workspaces.refresh();
     await model.refresh();
@@ -338,7 +405,9 @@ export function registerCommands(s: Services): void {
   reg('rejectChange', async (uri?: string, id?: string, version?: number) => {
     const h = hunkFrom(uri, id);
     if (!h) return;
-    if (await review.rejectHunk(h.file, h.ph.id, version ?? h.version)) await afterAction(h.file);
+    if (!(await review.rejectHunk(h.file, h.ph.id, version ?? h.version))) return;
+    await afterAction(h.file);
+    void askWhyRejected(h.file.entry.path);
   });
   reg('acceptFile', async (arg?: unknown, multi?: unknown) => {
     const files = filesFrom(arg, multi);

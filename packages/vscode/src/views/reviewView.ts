@@ -1,6 +1,6 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
-import { sessionTitle, stats } from '@changetrail/core';
+import { sessionTitle } from '@changetrail/core';
 import type { ChatModel } from '../model/chatModel';
 
 /**
@@ -54,7 +54,7 @@ export function reviewSnapshot(model: ChatModel): ReviewSnapshot | undefined {
     .fileStates()
     .filter((f) => model.isPending(f))
     .map((f) => {
-      const p = stats(f.pending.map((ph) => ph.hunk));
+      const p = model.pendingStats(f);
       pendingAdded += p.added;
       pendingRemoved += p.removed;
       const dir = path.posix.dirname(f.entry.path);

@@ -2,7 +2,10 @@ import * as vscode from 'vscode';
 import { sessionTitle, truncate } from '@changetrail/core';
 import type { ChatModel } from '../model/chatModel';
 
-/** `$(diff) 20 files +1345 −768 · 12 to review` → opens the Changes view. */
+/**
+ * What is left to review in the chat (`$(diff) 3 to review +12 −4`, or
+ * `$(check) reviewed`); whole-chat totals are in the tooltip. Opens the Changes view.
+ */
 export class StatusBar implements vscode.Disposable {
   private readonly item = vscode.window.createStatusBarItem(
     'changetrail.status',
@@ -25,8 +28,17 @@ export class StatusBar implements vscode.Disposable {
       this.item.hide();
       return;
     }
-    this.item.text = `$(diff) ${t.files} file${t.files === 1 ? '' : 's'} +${t.added} −${t.removed}${t.toReview ? ` · ${t.toReview} to review` : ' · reviewed'}`;
-    this.item.tooltip = `ChangeTrail: "${truncate(sessionTitle(active.meta), 80)}"\nClick to review this chat's changes.`;
+    this.item.text = t.toReview
+      ? `$(diff) ${t.toReview} to review +${t.pendingAdded} −${t.pendingRemoved}`
+      : '$(check) reviewed';
+    this.item.tooltip = [
+      `ChangeTrail: "${truncate(sessionTitle(active.meta), 80)}"`,
+      t.toReview
+        ? `${t.toReview} file${t.toReview === 1 ? '' : 's'} to review (+${t.pendingAdded} −${t.pendingRemoved})`
+        : 'All changes reviewed',
+      `This chat: ${t.files} file${t.files === 1 ? '' : 's'} changed +${t.added} −${t.removed}`,
+      "Click to review this chat's changes.",
+    ].join('\n');
     this.item.show();
   }
 
@@ -36,7 +48,7 @@ export class StatusBar implements vscode.Disposable {
   }
 }
 
-/** Badge + color on the active chat's files in Explorer and editor tabs. */
+/** Badge + color on the active chat's files still to review, in Explorer and editor tabs. */
 export class ChatFileDecorations implements vscode.FileDecorationProvider, vscode.Disposable {
   private readonly emitter = new vscode.EventEmitter<vscode.Uri[]>();
   readonly onDidChangeFileDecorations = this.emitter.event;
@@ -51,7 +63,12 @@ export class ChatFileDecorations implements vscode.FileDecorationProvider, vscod
   }
 
   private update(): void {
-    const next = new Set(this.model.fileStates().map((f) => f.uri.toString()));
+    const next = new Set(
+      this.model
+        .fileStates()
+        .filter((f) => this.model.isPending(f))
+        .map((f) => f.uri.toString()),
+    );
     const changed = new Set([...this.shown, ...next]);
     this.shown = next;
     this.emitter.fire([...changed].map((u) => vscode.Uri.parse(u)));
@@ -59,12 +76,13 @@ export class ChatFileDecorations implements vscode.FileDecorationProvider, vscod
 
   provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
     const f = this.model.fileForUri(uri);
-    if (!f || !this.model.active) return undefined;
-    const pending = this.model.isPending(f);
+    // Reviewed files get no badge: only what still needs a look stands out.
+    if (!f || !this.model.active || !this.model.isPending(f)) return undefined;
+    const n = f.pending.length;
     return {
-      badge: pending ? '◆' : '✓',
-      tooltip: `Changed by Claude in "${truncate(sessionTitle(this.model.active.meta), 60)}"${pending ? ` · ${f.pending.length} to review` : ' · reviewed'}`,
-      color: pending ? new vscode.ThemeColor('changetrail.fileBadgeForeground') : undefined,
+      badge: '◆',
+      tooltip: `Changed by Claude in "${truncate(sessionTitle(this.model.active.meta), 60)}" · ${n ? `${n} change${n === 1 ? '' : 's'}` : 'changes'} to review`,
+      color: new vscode.ThemeColor('changetrail.fileBadgeForeground'),
       propagate: false,
     };
   }

@@ -62,3 +62,36 @@ export function exportMarkdown(view: SessionView, files: readonly FileSummary[])
   }
   return out.join('\n');
 }
+
+/** The first sentence of the first non-heading line, without Markdown markers. */
+function firstSentence(s: string, max: number): string {
+  const line =
+    s
+      .split('\n')
+      .filter((l) => !/^\s*#/.test(l))
+      .map((l) =>
+        l
+          .replace(/^[\s>*+-]+/, '')
+          .replace(/[*_`]/g, '')
+          .trim(),
+      )
+      .find(Boolean) ?? '';
+  const t = (line.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? line).trim();
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+}
+
+/**
+ * A commit message for this chat's changes to `paths`: the chat title, then
+ * one line per prompt that changed them (Claude's end-of-prompt summary, or
+ * the prompt when there is none).
+ */
+export function draftCommitMessage(view: SessionView, paths: ReadonlySet<string>): string {
+  const turns = new Set(view.files.filter((f) => paths.has(f.path)).flatMap((f) => f.turns));
+  const lines = view.turns
+    .filter((t) => turns.has(t.turn))
+    .map((t) => firstSentence(t.summary || t.prompt || '', 100))
+    .filter(Boolean);
+  const subject = sessionTitle(view.meta, 72);
+  const body = [...new Set(lines)].filter((l) => l !== subject);
+  return body.length ? `${subject}\n\n${body.map((l) => `- ${l}`).join('\n')}` : subject;
+}

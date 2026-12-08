@@ -132,21 +132,46 @@ export class ChatModel implements vscode.Disposable {
     return this.files.get(absolutePath(storePath, this.active.root.root));
   }
 
+  /**
+   * +/− of the changes still to review; with `turn`, only those that prompt
+   * made (a file without line history counts whole for each of its prompts).
+   */
+  pendingStats(f: FileState, turn?: number): DiffStats {
+    const hunks = f.pending.filter((ph) => {
+      if (turn === undefined) return true;
+      const turns = ph.origins.filter(isClaudeOrigin).flatMap((o) => (o.turn ? [o.turn] : []));
+      return turns.length ? turns.includes(turn) : f.entry.turns.includes(turn);
+    });
+    return stats(hunks.map((ph) => ph.hunk));
+  }
+
   isPending(f: FileState): boolean {
     if (f.content) return f.reviewBase !== f.entry.lastAfter;
     return f.pending.length > 0;
   }
 
-  totals(): DiffStats & { files: number; toReview: number } {
+  /** Whole-chat +/− and file count, and what is still to review. */
+  totals(): DiffStats & {
+    files: number;
+    toReview: number;
+    pendingAdded: number;
+    pendingRemoved: number;
+  } {
     let added = 0;
     let removed = 0;
     let toReview = 0;
+    let pendingAdded = 0;
+    let pendingRemoved = 0;
     for (const f of this.files.values()) {
       added += f.totals.added;
       removed += f.totals.removed;
-      if (this.isPending(f)) toReview++;
+      if (!this.isPending(f)) continue;
+      toReview++;
+      const p = this.pendingStats(f);
+      pendingAdded += p.added;
+      pendingRemoved += p.removed;
     }
-    return { added, removed, files: this.files.size, toReview };
+    return { added, removed, files: this.files.size, toReview, pendingAdded, pendingRemoved };
   }
 
   isLive(meta: SessionMeta, view?: SessionView): boolean {

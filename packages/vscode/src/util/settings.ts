@@ -3,6 +3,7 @@ import { STORE_VERSION, type WorkspaceConfig } from '@changetrail/core';
 
 export type ReviewMode = 'highlights' | 'inlineDiff';
 export type GroupBy = 'turn' | 'folder' | 'flat';
+export type StageChanges = 'ask' | 'all' | 'accepted';
 
 export interface Settings {
   reviewMode: ReviewMode;
@@ -18,6 +19,8 @@ export interface Settings {
   injectRejectNotes: boolean;
   storePrompts: boolean;
   quickDiff: boolean;
+  stageChanges: StageChanges;
+  askWhyOnReject: boolean;
 }
 
 export function settings(): Settings {
@@ -36,6 +39,8 @@ export function settings(): Settings {
     injectRejectNotes: c.get('injectRejectNotes', false),
     storePrompts: c.get('storePrompts', true),
     quickDiff: c.get('quickDiff', false),
+    stageChanges: c.get<StageChanges>('stageChanges', 'ask'),
+    askWhyOnReject: c.get('askWhyOnReject', true),
   };
 }
 

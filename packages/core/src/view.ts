@@ -6,6 +6,7 @@ import type {
   ContentFlag,
   DriftEvent,
   FileChangeEvent,
+  ReviewState,
   SessionMeta,
   TaskEvent,
 } from './schema.js';
@@ -240,9 +241,22 @@ export function buildView(meta: SessionMeta, events: readonly ChatEvent[]): Sess
 
 /** Short title for a session: explicit title, else its first prompt. */
 export function sessionTitle(meta: SessionMeta, maxLen = 80): string {
-  const t = (meta.title ?? '').replace(/\s+/g, ' ').trim();
+  const t = (meta.userTitle || meta.title || '').replace(/\s+/g, ' ').trim();
   if (!t) return `Chat ${meta.sessionId.slice(0, 8)}`;
   return t.length > maxLen ? `${t.slice(0, maxLen - 1)}…` : t;
+}
+
+/**
+ * How many of a chat's files still need review, estimated from the store
+ * alone (no diffing): a file with a net recorded change is reviewed once its
+ * review base is the last recorded content. Used for chats that are not open;
+ * the open chat's exact count comes from diffing the live files.
+ */
+export function estimateToReview(view: SessionView, review: ReviewState): number {
+  return view.files.filter((f) => {
+    const changed = f.baseline !== f.lastAfter || !!f.oldPath;
+    return changed && review.files[f.path]?.reviewBase !== f.lastAfter;
+  }).length;
 }
 
 export function truncate(s: string, max: number): string {

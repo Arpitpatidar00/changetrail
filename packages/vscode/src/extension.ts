@@ -67,7 +67,7 @@ export function activate(ctx: vscode.ExtensionContext): ChangeTrailApi {
     vscode.workspace.registerTextDocumentContentProvider(BASE_SCHEME, content),
     new DecorationController(model),
     vscode.languages.registerCodeLensProvider({ scheme: 'file' }, new ChatCodeLensProvider(model)),
-    new SessionsView(model, workspaces),
+    new SessionsView(model, workspaces, ctx.workspaceState),
     new TimelineView(model),
     new TasksView(model),
     new StatusBar(model),

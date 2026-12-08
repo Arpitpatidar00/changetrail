@@ -17,6 +17,8 @@ export interface SessionMeta {
   root: string;
   /** First prompt (≤ 80 chars) unless Claude Code provides a title. */
   title?: string;
+  /** Set by the user (Rename chat); wins over `title`. The recorder keeps it as is. */
+  userTitle?: string;
   source: SessionSource;
   startedAt: string;
   lastEventAt: string;

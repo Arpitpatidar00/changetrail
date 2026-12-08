@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { acquireLock, LockTimeoutError } from './lock.js';
 import { STORE_VERSION, type SessionMeta } from './schema.js';
 import { WorkspaceStore } from './store.js';
-import { buildView } from './view.js';
+import { buildView, estimateToReview, sessionTitle } from './view.js';
 
 let home: string;
 let root: string;
@@ -106,6 +106,57 @@ describe('WorkspaceStore', () => {
     expect(ws.listSessions().map((m) => m.sessionId)).toEqual(['new', 'old']);
     expect(ws.pruneSessions(30)).toEqual(['old']);
     expect(ws.listSessions().map((m) => m.sessionId)).toEqual(['new']);
+  });
+
+  it('renames a chat; the recorder updating its meta keeps the name', () => {
+    ws.session('s1').writeMeta({ ...meta('s1'), title: 'Fix the cart' });
+    expect(ws.renameSession('s1', '  Cart   cents ')).toBe(true);
+    expect(sessionTitle(ws.session('s1').meta()!)).toBe('Cart cents');
+    // The recorder reads meta, changes fields and writes the same object back.
+    const m = ws.session('s1').meta()!;
+    m.title = 'A title from Claude Code';
+    ws.session('s1').writeMeta(m);
+    expect(sessionTitle(ws.session('s1').meta()!)).toBe('Cart cents');
+    ws.renameSession('s1', '');
+    expect(sessionTitle(ws.session('s1').meta()!)).toBe('A title from Claude Code');
+    expect(ws.renameSession('missing', 'x')).toBe(false);
+  });
+
+  it('deletes one chat and nothing else', () => {
+    ws.session('a').writeMeta(meta('a'));
+    ws.session('b').writeMeta(meta('b'));
+    writeFileSync(path.join(root, 'project.txt'), 'mine\n');
+    ws.deleteSession('a');
+    expect(ws.listSessions().map((m) => m.sessionId)).toEqual(['b']);
+    expect(existsSync(path.join(root, 'project.txt'))).toBe(true);
+  });
+
+  it('estimates what is left to review in a chat that is not open', () => {
+    const s = ws.session('s1');
+    s.writeMeta(meta('s1'));
+    const st = s.loadState();
+    const change = (p: string, before: string | null, after: string | null, key: string) =>
+      s.append(st, {
+        type: 'file_change',
+        key,
+        toolUseId: key,
+        tool: 'Edit',
+        author: 'claude-edit',
+        path: p,
+        before,
+        after,
+      });
+    change('a.txt', 'b0', 'b1', 'k1');
+    change('b.txt', null, 'b2', 'k2');
+    change('c.txt', 'b3', 'b4', 'k3');
+    change('c.txt', 'b4', 'b3', 'k4'); // Changed back: no net change.
+    const view = buildView(meta('s1'), s.readEvents());
+    const review = s.review();
+    expect(estimateToReview(view, review)).toBe(2);
+    review.files['a.txt'] = { reviewBase: 'b1', updatedAt: '' };
+    expect(estimateToReview(view, review)).toBe(1);
+    review.files['b.txt'] = { reviewBase: 'b0', updatedAt: '' }; // Partly accepted.
+    expect(estimateToReview(view, review)).toBe(1);
   });
 
   it('keeps referenced blobs alive through gc', () => {

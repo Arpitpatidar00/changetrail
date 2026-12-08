@@ -2,7 +2,7 @@
   "name": "changetrail",
   "displayName": "ChangeTrail: Review Claude Code changes per chat",
   "description": "See exactly what each Claude Code chat changed, grouped by prompt, and accept or reject it inline.",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "publisher": "changetrail",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -124,6 +124,16 @@
         "title": "Pin chat",
         "category": "ChangeTrail",
         "icon": "$(pinned)"
+      },
+      {
+        "command": "changetrail.renameChat",
+        "title": "Rename chat…",
+        "category": "ChangeTrail"
+      },
+      {
+        "command": "changetrail.deleteChat",
+        "title": "Delete chat recording…",
+        "category": "ChangeTrail"
       },
       {
         "command": "changetrail.refresh",
@@ -435,6 +445,16 @@
           "command": "changetrail.pinChat",
           "when": "view == changetrail.sessions && viewItem == session",
           "group": "inline@1"
+        },
+        {
+          "command": "changetrail.renameChat",
+          "when": "view == changetrail.sessions && viewItem == session",
+          "group": "2_manage@1"
+        },
+        {
+          "command": "changetrail.deleteChat",
+          "when": "view == changetrail.sessions && viewItem == session",
+          "group": "2_manage@2"
         }
       ],
       "editor/title": [
@@ -578,6 +598,22 @@
           "type": "boolean",
           "default": true,
           "description": "Files you commit exactly as they are count as reviewed. Commits made while Claude was working on a prompt are ignored (Claude may have committed its own changes)."
+        },
+        "changetrail.stageChanges": {
+          "type": "string",
+          "enum": ["ask", "all", "accepted"],
+          "enumDescriptions": [
+            "Ask each time",
+            "All changes from the chat",
+            "Only the changes you accepted"
+          ],
+          "default": "ask",
+          "description": "What Stage chat and Commit chat put in the git index."
+        },
+        "changetrail.askWhyOnReject": {
+          "type": "boolean",
+          "default": true,
+          "description": "After you reject a change, ask (optionally) why. With changetrail.injectRejectNotes on, Claude is told on your next prompt so it does not make the change again."
         },
         "changetrail.autoAdvance": {
           "type": "boolean",

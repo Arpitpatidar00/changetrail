@@ -181,6 +181,28 @@ export class WorkspaceStore {
     }
     return removed;
   }
+
+  /**
+   * Forgets one chat's recording (its blobs go at the next gc). Project files
+   * are not touched. Takes the workspace lock, so no hook is mid-write.
+   */
+  deleteSession(sessionId: string): void {
+    this.lock(() => rmSync(this.session(sessionId).dir, { recursive: true, force: true }));
+  }
+
+  /** Renames a chat; an empty title goes back to the automatic one. */
+  renameSession(sessionId: string, title: string | undefined): boolean {
+    return this.lock(() => {
+      const s = this.session(sessionId);
+      const m = s.meta();
+      if (!m) return false;
+      const t = title?.replace(/\s+/g, ' ').trim();
+      if (t) m.userTitle = t.slice(0, 200);
+      else delete m.userTitle;
+      s.writeMeta(m);
+      return true;
+    });
+  }
 }
 
 /** One chat's files: meta.json, events.jsonl, state.json, review.json. */
@@ -282,6 +304,14 @@ export class SessionStore {
   mtimeMs(): number {
     try {
       return statSync(this.eventsFile).mtimeMs;
+    } catch {
+      return 0;
+    }
+  }
+
+  reviewMtimeMs(): number {
+    try {
+      return statSync(this.reviewFile).mtimeMs;
     } catch {
       return 0;
     }

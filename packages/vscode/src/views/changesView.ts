@@ -69,8 +69,12 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
       this.filters.toReviewOnly && 'to review',
       this.filters.claudeOnly && 'Claude only',
     ].filter(Boolean);
+    // What is left, like the Review card; whole-chat totals are on each file's hover.
+    const left = t.toReview
+      ? `${t.toReview} to review +${t.pendingAdded} −${t.pendingRemoved}`
+      : 'all reviewed';
     this.view.description = active
-      ? `${t.files} files · +${t.added} −${t.removed}${filters.length ? ` · ${filters.join(', ')}` : ''}`
+      ? `${left} · ${t.files} file${t.files === 1 ? '' : 's'}${filters.length ? ` · ${filters.join(', ')}` : ''}`
       : undefined;
     this.emitter.fire(undefined);
   }
@@ -110,7 +114,7 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
         kind: 'group',
         id: `dir:${dir}`,
         label: dir === '.' ? '(root)' : dir,
-        description: countLabel(fs),
+        description: this.countLabel(fs),
         files: fs,
         collapsed: false,
         icon: 'folder',
@@ -151,7 +155,7 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
         kind: 'group',
         id: `turn:${n}`,
         label: `T${n}${prompt ? ` "${truncate(prompt, 60)}"` : ''}`,
-        description: `${t?.durationMs ? `${fmtDuration(t.durationMs)} · ` : ''}${countLabel(fs)}`,
+        description: `${t?.durationMs ? `${fmtDuration(t.durationMs)} · ` : ''}${this.countLabel(fs, n)}`,
         tooltip: tip,
         files: fs,
         collapsed: false,
@@ -164,7 +168,7 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
         kind: 'group',
         id: `fmt:${cmd}`,
         label: `Formatting · Bash: ${truncate(cmd, 50)}`,
-        description: countLabel(fs),
+        description: this.countLabel(fs),
         files: fs,
         collapsed: true,
         icon: 'symbol-color',
@@ -175,7 +179,7 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
         kind: 'group',
         id: 'generated',
         label: 'Generated / lockfiles',
-        description: countLabel(generated),
+        description: this.countLabel(generated),
         files: generated,
         collapsed: true,
         icon: 'gear',
@@ -186,7 +190,7 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
         kind: 'group',
         id: 'outside',
         label: 'Outside workspace',
-        description: countLabel(outside),
+        description: this.countLabel(outside),
         files: outside,
         collapsed: false,
         icon: 'link-external',
@@ -222,9 +226,11 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
       ? path.dirname(f.entry.path)
       : path.posix.dirname(f.entry.path);
     const t = node.turn === undefined ? undefined : f.turnStats.get(node.turn);
-    const counts = f.content ? f.content : `+${(t ?? f.totals).added} −${(t ?? f.totals).removed}`;
     const pending = this.pendingIn(f, node.turn);
-    item.description = `${counts}  ${dir === '.' ? '' : truncate(dir, 40)}${pending ? '' : '  ✓'}`;
+    // What is left to review; the chat's (and the prompt's) totals are in the tooltip.
+    const left = this.model.pendingStats(f, node.turn);
+    const counts = f.content ? f.content : pending ? `+${left.added} −${left.removed}` : '✓';
+    item.description = `${counts}  ${dir === '.' ? '' : truncate(dir, 40)}`.trimEnd();
     item.tooltip = fileTooltip(f, pending, node.turn, t);
     item.contextValue = [
       'file',
@@ -240,6 +246,13 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
       arguments: [f.uri.toString()],
     };
     return item;
+  }
+
+  /** `2 of 5 to review`, or `5 files ✓` once all are reviewed. */
+  private countLabel(files: FileState[], turn?: number): string {
+    const left = files.filter((f) => this.pendingIn(f, turn)).length;
+    if (left === 0) return `${files.length} file${files.length === 1 ? '' : 's'} ✓`;
+    return `${left} of ${files.length} to review`;
   }
 
   /** Whether the file has changes to review (from this prompt, under a prompt's group). */
@@ -258,10 +271,6 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
     this.view.dispose();
     this.emitter.dispose();
   }
-}
-
-function countLabel(files: FileState[]): string {
-  return `${files.length} file${files.length === 1 ? '' : 's'}`;
 }
 
 function escapeMd(s: string): string {

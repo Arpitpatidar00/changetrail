@@ -241,12 +241,13 @@ test('review state survives a reload of the model', async () => {
 const recorder = path.resolve(__dirname, '../../../../plugin/dist/recorder.cjs');
 let toolN = 100;
 let promptId = 'p-next';
+let sessionId = 'it-session-1';
 function hook(event, fields = {}) {
   const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
   for (const k of Object.keys(env)) if (k.startsWith('GIT_')) delete env[k];
   const r = spawnSync(process.execPath, [recorder], {
     input: JSON.stringify({
-      session_id: 'it-session-1',
+      session_id: sessionId,
       cwd: root,
       prompt_id: promptId,
       hook_event_name: event,
@@ -423,6 +424,56 @@ test('a commit you make marks exactly the committed files reviewed', async () =>
   git('commit', '-qm', 'reviewed second.txt', '--', 'second.txt');
   await waitFor(() => !api.model.isPending(file('second.txt')), 'committed file reviewed');
   assert.equal(api.model.isPending(file('a.txt')), true, 'uncommitted file still to review');
+});
+
+test('the numbers everywhere are what is left to review', async () => {
+  const t = api.model.totals();
+  assert.deepEqual([t.toReview, t.pendingAdded, t.pendingRemoved], [1, 1, 1]);
+  assert.match(api.changes.view.description, /^1 to review \+1 −1 · /);
+  const s = api.reviewCard.snapshot();
+  assert.deepEqual([s.pendingAdded, s.pendingRemoved], [1, 1]);
+});
+
+test('stage uses the remembered choice without asking', async () => {
+  const cfg = vscode.workspace.getConfiguration('changetrail');
+  await cfg.update('stageChanges', 'all', vscode.ConfigurationTarget.Global);
+  try {
+    git('reset', '-q');
+    await vscode.commands.executeCommand('changetrail.stageChat');
+    assert.ok(git('show', ':a.txt').includes('LINE FIFTEEN'), 'all changes staged');
+  } finally {
+    git('reset', '-q');
+    await cfg.update('stageChanges', undefined, vscode.ConfigurationTarget.Global);
+  }
+});
+
+test('the reason you give for a reject is stored with it', async () => {
+  const f = file('a.txt');
+  assert.equal(await api.review.rejectHunk(f, f.pending[0].id, f.liveVersion), true);
+  assert.equal(await api.review.noteLatestRejection('a.txt', ' keep it lowercase '), true);
+  const review = api.model.active.root.store.session('it-session-1').review();
+  const last = review.rejections.at(-1);
+  assert.equal(last.path, 'a.txt');
+  assert.equal(last.note, 'keep it lowercase');
+  assert.equal(api.model.totals().toReview, 0);
+});
+
+test('a chat can be renamed and its recording deleted', async () => {
+  const store = api.model.active.root.store;
+  store.renameSession('it-session-1', 'My cart work');
+  api.workspaces.refresh();
+  await waitFor(() => api.model.active.meta.userTitle === 'My cart work', 'renamed');
+  sessionId = 'it-session-2';
+  promptId = 'q-1';
+  hook('UserPromptSubmit', { prompt: 'A throwaway chat' });
+  claudeEdit('other.txt', () => writeFileSync(abs('other.txt'), 'scratch\n'));
+  hook('Stop', { last_assistant_message: 'Done.' });
+  await waitFor(() => api.model.active.meta.sessionId === 'it-session-2', 'new chat followed');
+  store.deleteSession('it-session-2');
+  api.workspaces.refresh();
+  await waitFor(() => api.model.active.meta.sessionId === 'it-session-1', 'back to the first chat');
+  assert.ok(existsSync(abs('other.txt')), 'project files untouched');
+  assert.equal(api.model.active.meta.userTitle, 'My cart work');
 });
 
 async function run() {

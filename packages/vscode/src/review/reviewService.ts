@@ -178,6 +178,18 @@ export class ReviewService implements vscode.Disposable {
     return true;
   }
 
+  /** Adds your reason to the latest rejection in this file (asked after the reject). */
+  async noteLatestRejection(storePath: string, note: string): Promise<boolean> {
+    let found = false;
+    await this.updateReview((r) => {
+      const last = r.rejections.findLast((x) => x.path === storePath);
+      if (!last) return;
+      last.note = note.trim().slice(0, 1000);
+      found = true;
+    });
+    return found;
+  }
+
   async acceptFile(f: FileState): Promise<void> {
     const active = this.model.active;
     if (!active) return;

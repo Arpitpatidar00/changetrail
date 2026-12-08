@@ -1,7 +1,7 @@
 {
   "name": "changetrail-monorepo",
   "private": true,
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "Per-chat change review for Claude Code",
   "license": "MIT",
   "type": "module",

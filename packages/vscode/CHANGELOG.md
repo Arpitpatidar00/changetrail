@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.6
+
+- **Same numbers everywhere.** The status bar, the Changes view and the Chats list now count what is left to review, like the Review card (`3 to review +12 −4`). Whole-chat totals moved to the tooltips.
+- **Less noise.** Only files still to review get a badge in the Explorer and editor tabs; reviewed files no longer keep a ✓.
+- **Chats list.** Every chat shows how many files it still has to review, with a colored dot, not just the open one. Right-click a chat to **Rename** it or **Delete** its recording (your project files are not touched).
+- **Tell Claude why.** After ✕ Reject you can say why (optional). With reject notes on, Claude is told on your next prompt so it doesn't make the change again; the first reject offers to turn the notes on. Turn the question off with `changetrail.askWhyOnReject`.
+- **Smoother commits.** Commit chat drafts the message from the chat title plus one line per prompt from Claude's summaries. Stage and Commit can remember "all changes" or "only accepted" (`changetrail.stageChanges`) instead of asking every time.
+
 ## 0.3.5
 
 - **Reject all and Reject file keep what you accepted.** They undo only the changes still to review; changes you accepted and your own edits stay. A file with nothing accepted is still restored to its exact bytes from before the chat.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STORE_VERSION, type ChatEvent, type SessionMeta } from './schema.js';
+import { draftCommitMessage } from './markdown.js';
 import { buildView } from './view.js';
 
 const meta: SessionMeta = {
@@ -69,5 +70,43 @@ describe('buildView turns', () => {
     const v = buildView(meta, [start(1, 0), end(1, 1), start(2, 2), change(2, 3)]);
     expect(v.turns[1]!.endedAt).toBeUndefined();
     expect(v.turns[1]!.interrupted).toBeUndefined();
+  });
+});
+
+const summary = (turn: number, min: number, text: string): ChatEvent => ({
+  ...base(turn, min),
+  type: 'turn_end',
+  summary: text,
+});
+
+describe('draftCommitMessage', () => {
+  it('lists the prompts that changed the committed files, by their summaries', () => {
+    const view = buildView({ ...meta, title: 'Use integer cents in the cart' }, [
+      start(1, 0),
+      change(1, 1, 'cart.ts'),
+      summary(1, 2, '## Done\n**Prices are now integer cents.** Also added a test.'),
+      start(2, 3),
+      change(2, 4, 'notes.md'),
+      summary(2, 5, 'Wrote notes.'),
+      start(3, 6),
+      change(3, 7, 'cart.ts'),
+      end(3, 8),
+    ]);
+    expect(draftCommitMessage(view, new Set(['cart.ts']))).toBe(
+      'Use integer cents in the cart\n\n- Prices are now integer cents.\n- done 3',
+    );
+  });
+
+  it('is just the title when the prompts have nothing more to say', () => {
+    const view = buildView({ ...meta, title: 'prompt 1' }, [start(1, 0), change(1, 1)]);
+    expect(draftCommitMessage(view, new Set(['a.txt']))).toBe('prompt 1');
+  });
+
+  it('takes the first sentence and keeps lines short', () => {
+    const long = `${'word '.repeat(40)}end. Second sentence.`;
+    const view = buildView(meta, [start(1, 0), change(1, 1), summary(1, 2, long)]);
+    const [, , line] = draftCommitMessage(view, new Set(['a.txt'])).split('\n');
+    expect(line!.length).toBeLessThanOrEqual(102);
+    expect(line!.endsWith('…')).toBe(true);
   });
 });

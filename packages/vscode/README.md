@@ -44,7 +44,7 @@ The recorder always exits successfully and prints nothing, so it can never block
 
 The **Review** card at the top of the ChangeTrail sidebar sums up the chat (`N files changed +A −R`), lists each file with its line counts (hover a row for Accept / Reject), and has **Reject all** and **Accept all**. Accept file, Reject file and previous/next change are also in the editor title bar.
 
-Reject undoes only what is still to review: changes you accepted and your own edits stay. A file you commit exactly as it is counts as reviewed. In the Changes view, a file changed by several prompts is listed under each of them with that prompt's line counts, and ✓ on a prompt accepts just that prompt's changes.
+Reject undoes only what is still to review: changes you accepted and your own edits stay. A file you commit exactly as it is counts as reviewed. The status bar, the Changes view and the Chats list all count what is left to review (whole-chat totals are in the tooltips), and only files still to review get a badge in the Explorer. Right-click a chat to rename it or delete its recording. Commit chat drafts the message from Claude's summary of each prompt. In the Changes view, a file changed by several prompts is listed under each of them with that prompt's line counts, and ✓ on a prompt accepts just that prompt's changes.
 
 Toggle with **ChangeTrail: Toggle highlights / inline diff** or the editor title button.
 
@@ -69,6 +69,8 @@ All shortcuts start with the chord `Ctrl+;` (`Cmd+;` on macOS):
 | `changetrail.hideFormatting`           | `true`             | Collapse formatter-only (prettier, cargo fmt…) and generated files into their own groups             |
 | `changetrail.treatMyEditsAsReviewed`   | `true`             | Your own edits to a chat's files are not listed as pending                                           |
 | `changetrail.treatCommittedAsReviewed` | `true`             | Files you commit exactly as they are count as reviewed (commits made while Claude works are ignored) |
+| `changetrail.stageChanges`             | `ask`              | What Stage chat / Commit chat put in the index: `ask`, `all` or `accepted`                           |
+| `changetrail.askWhyOnReject`           | `true`             | After a reject, optionally ask why (sent to Claude when reject notes are on)                         |
 | `changetrail.autoAdvance`              | `true`             | Jump to the next change after Accept/Reject                                                          |
 | `changetrail.secretGlobs`              | `.env`, `*.pem`, … | Content is never stored (files are still listed)                                                     |
 | `changetrail.maxFileSizeMB`            | `5`                | Larger files are listed without content                                                              |

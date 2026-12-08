@@ -2,14 +2,15 @@ import path from 'node:path';
 import * as vscode from 'vscode';
 import {
   commit,
+  draftCommitMessage,
   exportMarkdown,
   isOutsideWorkspace,
-  sessionTitle,
   stageChatChanges,
   stagedPaths,
   type StageItem,
 } from '@changetrail/core';
 import type { ChatModel, FileState, PendingHunk } from '../model/chatModel';
+import { settings, updateSetting } from '../util/settings';
 import { log } from '../util/log';
 
 type StageMode = 'all' | 'accepted';
@@ -44,8 +45,10 @@ export async function stageChat(
 ): Promise<string[] | undefined> {
   const active = model.active;
   if (!active) return undefined;
-  let mode = preset;
+  const remembered = settings().stageChanges;
+  let mode = preset ?? (remembered === 'ask' ? undefined : remembered);
   if (!mode) {
+    const always = 'Remember this choice (setting: ChangeTrail › Stage Changes)';
     const pick = await vscode.window.showQuickPick(
       [
         {
@@ -58,10 +61,24 @@ export async function stageChat(
           description: 'what you accepted in ChangeTrail',
           mode: 'accepted' as const,
         },
+        { label: '', kind: vscode.QuickPickItemKind.Separator },
+        {
+          label: '$(pass) All changes, from now on',
+          detail: always,
+          mode: 'all' as const,
+          keep: true,
+        },
+        {
+          label: '$(pass) Only accepted changes, from now on',
+          detail: always,
+          mode: 'accepted' as const,
+          keep: true,
+        },
       ],
       { title: 'Stage chat changes' },
     );
-    mode = pick?.mode;
+    mode = pick && 'mode' in pick ? pick.mode : undefined;
+    if (mode && pick && 'keep' in pick) await updateSetting('stageChanges', mode);
   }
   if (!mode) return undefined;
   const items = stageItems(model.fileStates(), mode);
@@ -110,14 +127,7 @@ export async function commitChat(model: ChatModel, messageFromBox?: string): Pro
     );
     if (!ok) return false;
   }
-  const message =
-    messageFromBox?.trim() ||
-    (await vscode.window.showInputBox({
-      title: 'Commit chat changes',
-      prompt: 'Commit message',
-      value: sessionTitle(active.meta, 72),
-      validateInput: (v) => (v.trim() ? undefined : 'Enter a message'),
-    }));
+  const message = messageFromBox?.trim() || (await askCommitMessage(model, chatPaths));
   if (!message) return false;
   const staged = await stageChat(model);
   if (!staged?.length) return false;
@@ -132,6 +142,31 @@ export async function commitChat(model: ChatModel, messageFromBox?: string): Pro
     `ChangeTrail: committed ${staged.length} file${staged.length === 1 ? '' : 's'} from this chat.`,
   );
   return true;
+}
+
+/**
+ * Asks for the subject line, prefilled with the chat's title. The body lists
+ * what each prompt did (Claude's summaries) and is added below the subject.
+ */
+async function askCommitMessage(
+  model: ChatModel,
+  paths: ReadonlySet<string>,
+): Promise<string | undefined> {
+  const active = model.active;
+  if (!active) return undefined;
+  const [subject = '', ...rest] = draftCommitMessage(active.view, paths).split('\n');
+  const body = rest.join('\n').trim();
+  const n = body ? body.split('\n').length : 0;
+  const typed = await vscode.window.showInputBox({
+    title: 'Commit chat changes',
+    prompt: n
+      ? `Commit message. A line for each of the ${n} prompt${n === 1 ? '' : 's'} (from Claude's summaries) is added below it.`
+      : 'Commit message',
+    value: subject,
+    validateInput: (v) => (v.trim() ? undefined : 'Enter a message'),
+  });
+  if (!typed?.trim()) return undefined;
+  return body ? `${typed.trim()}\n\n${body}` : typed.trim();
 }
 
 /** Markdown summary for a PR: per turn, prompt, Claude's summary, files. */
