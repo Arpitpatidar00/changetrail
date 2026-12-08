@@ -51,7 +51,9 @@ describe.each(versions)('fixture replay %s', (version) => {
     h.sh('git', ['commit', '-qm', 'init']);
 
     const rewrite = (p: Payload): Payload =>
-      JSON.parse(JSON.stringify(p).replaceAll('/SANDBOX', h.root)) as Payload;
+      JSON.parse(
+        JSON.stringify(p).replaceAll('/SANDBOX', JSON.stringify(h.root).slice(1, -1)),
+      ) as Payload;
     const deliver = (p: Payload) => {
       const input = parseHookInput(JSON.stringify(rewrite(p)));
       expect(input, `parse ${p.hook_event_name}`).toBeDefined();

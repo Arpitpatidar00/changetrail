@@ -20,11 +20,16 @@ function gitApply(oldText: string | null, newText: string | null, file = 'f.txt'
   if (oldText !== null) writeFileSync(path.join(dir, file), oldText);
   const patch = unifiedPatch(file, oldText, newText);
   writeFileSync(path.join(dir, 'p.diff'), patch);
-  const r = spawnSync('git', ['apply', '--whitespace=nowarn', 'p.diff'], {
-    cwd: dir,
-    env,
-    encoding: 'utf8',
-  });
+  // core.autocrlf (on by default on Windows) would turn LF into CRLF on apply.
+  const r = spawnSync(
+    'git',
+    ['-c', 'core.autocrlf=false', 'apply', '--whitespace=nowarn', 'p.diff'],
+    {
+      cwd: dir,
+      env,
+      encoding: 'utf8',
+    },
+  );
   expect(r.stderr).toBe('');
   expect(r.status).toBe(0);
   try {

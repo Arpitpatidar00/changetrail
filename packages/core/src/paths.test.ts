@@ -7,13 +7,16 @@ import { migrateLegacyStore, storeHome } from './paths.js';
 describe('migrateLegacyStore (ChatDiff → ChangeTrail)', () => {
   let home: string;
   const realHome = process.env.HOME;
+  const realProfile = process.env.USERPROFILE;
 
   beforeEach(() => {
     home = mkdtempSync(path.join(tmpdir(), 'changetrail-home-'));
     process.env.HOME = home;
+    process.env.USERPROFILE = home; // os.homedir() on Windows
   });
   afterEach(() => {
     process.env.HOME = realHome;
+    process.env.USERPROFILE = realProfile;
     rmSync(home, { recursive: true, force: true });
   });
 

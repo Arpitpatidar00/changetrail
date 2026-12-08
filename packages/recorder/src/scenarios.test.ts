@@ -3,6 +3,7 @@ import { existsSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { toPosix } from '@changetrail/core';
 import { Harness } from './harness.js';
 import { canSnapshot, idempotencyKey } from './recorder.js';
 import { parseHookInput } from './payload.js';
@@ -440,7 +441,8 @@ describe('recorder behaviour', () => {
       tool_use_id: 'toolu_out',
       tool_response: {},
     });
-    expect(h.view().files[0]!.path).toBe(path.join(outside.root, 'o.txt'));
+    // The store keeps paths outside the workspace as absolute POSIX (C:/… on Windows).
+    expect(h.view().files[0]!.path).toBe(toPosix(path.join(outside.root, 'o.txt')));
   });
 
   it('never writes to the project .git', () => {
