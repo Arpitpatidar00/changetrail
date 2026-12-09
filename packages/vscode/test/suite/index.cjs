@@ -135,9 +135,9 @@ test('opening a file shows the inline diff with the cursor on its first change',
   }, 'diff tab');
   assert.equal(tab.label, 'a.txt (chat changes)');
   assert.equal(tab.input.original.scheme, 'changetrail-base');
-  assert.equal(tab.input.modified.fsPath, abs('a.txt'));
+  assert.equal(tab.input.modified.fsPath, vscode.Uri.file(abs('a.txt')).fsPath);
   const ed = vscode.window.activeTextEditor;
-  assert.equal(ed.document.uri.fsPath, abs('a.txt'));
+  assert.equal(ed.document.uri.fsPath, vscode.Uri.file(abs('a.txt')).fsPath);
   assert.equal(ed.selection.active.line, file('a.txt').pending[0].hunk.newStart);
   await vscode.commands.executeCommand('workbench.action.closeAllEditors');
 });
