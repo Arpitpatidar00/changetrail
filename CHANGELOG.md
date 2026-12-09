@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - **Asks once to install the recorder.** On first run, if no recorder is installed and no chat has been recorded yet, ChangeTrail offers to install it (**Install recorder** / **Later**). It doesn't ask again.
 - Accepting a file Claude deleted now keeps it reviewed. Before, it came back as still to review.
