@@ -583,8 +583,12 @@ test('accepting a file Claude deleted keeps it reviewed', async () => {
     'deletion recorded',
   );
   assert.equal(api.model.isPending(f), true);
+  // A refresh already running (e.g. a file watcher) must not bring back the old review.
+  const running = api.model.refresh();
   await api.review.acceptFile(f);
   assert.equal(api.model.isPending(file('old-notes.txt')), false, 'reviewed after accept');
+  await running;
+  assert.equal(api.model.isPending(file('old-notes.txt')), false, 'reviewed after the refresh');
   await api.model.refresh();
   assert.equal(api.model.isPending(file('old-notes.txt')), false, 'still reviewed after reload');
 });

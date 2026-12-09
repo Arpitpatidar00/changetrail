@@ -4,7 +4,7 @@
 
 - **Asks once to install the recorder.** On first run, if no recorder is installed and no chat has been recorded yet, ChangeTrail offers to install it (**Install recorder** / **Later**). It doesn't ask again.
 - Accepting a file Claude deleted now keeps it reviewed. Before, it came back as still to review.
-- Fixed: a view could briefly show stale counts when two refreshes overlapped (for example, Claude writing files while you click). Overlapping refreshes now wait for the newest one.
+- Fixed: an accept could be undone, or a view show stale counts, when it overlapped with a refresh (for example, Claude writing files while you click ✓). Overlapping updates now wait for the newest state.
 - The Review card wraps its counts instead of cutting them off in a narrow sidebar, and the second section is now called **Other files**.
 - New Marketplace page: what ChangeTrail does for you, every feature, and a demo.
 

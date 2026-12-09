@@ -102,6 +102,8 @@ export class ChatModel implements vscode.Disposable {
   private generation = 0;
   /** The newest refresh, so a superseded one can wait for it. */
   private latestRefresh: Promise<void> = Promise.resolve();
+  /** Bumped on every review write, so a refresh that read an older one starts over. */
+  private reviewVersion = 0;
   private readonly subs: vscode.Disposable[] = [];
   private readonly docTimers = new Map<string, NodeJS.Timeout>();
   private refreshTimer: NodeJS.Timeout | undefined;
@@ -218,6 +220,7 @@ export class ChatModel implements vscode.Disposable {
   }
 
   private async reload(gen: number): Promise<void> {
+    const reviewSeen = this.reviewVersion;
     try {
       const all = this.workspaces.sessions();
       const autoFollow = settings().autoFollowActiveChat;
@@ -242,6 +245,7 @@ export class ChatModel implements vscode.Disposable {
         view.files.map((entry) => this.computeFile(chosen.root, entry, review)),
       );
       if (gen !== this.generation) return this.latestRefresh; // Superseded: wait for the newer one.
+      if (this.reviewVersion !== reviewSeen) return this.refresh(); // Review changed meanwhile.
       for (const fs of results) if (fs) next.set(fs.uri.fsPath, fs);
       this.active = { root: chosen.root, meta: chosen.meta, view, review };
       this.files = next;
@@ -268,7 +272,7 @@ export class ChatModel implements vscode.Disposable {
     if (!prev || !this.active) return;
     const gen = this.generation;
     const fs = await this.computeFile(this.active.root, prev.entry, this.active.review);
-    if (gen !== this.generation) return;
+    if (gen !== this.generation) return this.latestRefresh; // A refresh replaced the state.
     if (fs) this.files.set(uri.fsPath, fs);
     else this.files.delete(uri.fsPath);
     this.emitter.fire();
@@ -277,6 +281,7 @@ export class ChatModel implements vscode.Disposable {
 
   /** Applies a review-state change written by the review service. */
   setReview(review: ReviewState): void {
+    this.reviewVersion++;
     if (this.active) this.active.review = review;
   }
 
