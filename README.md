@@ -40,7 +40,7 @@ node packages/cli/dist/changetrail.cjs log
 
 # 3. Review in VS Code
 pnpm package:vsix
-code --install-extension dist/changetrail-0.3.6.vsix
+code --install-extension dist/changetrail-0.3.7.vsix
 ```
 
 ## Layout

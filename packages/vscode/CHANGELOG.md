@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.7
+
+- **Faster in big chats.** Each recorded step used to recompute every file in the chat; now only the files that changed are recomputed (the rest are reused). In a 150-file chat that saves roughly 175 ms of work on every step while Claude is busy.
+- **Tested on every platform.** The tests that drive a real VS Code now run on Windows and Linux as well as macOS before each release.
+
 ## 0.3.6
 
 - **Same numbers everywhere.** The status bar, the Changes view and the Chats list now count what is left to review, like the Review card (`3 to review +12 −4`). Whole-chat totals moved to the tooltips.
