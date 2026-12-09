@@ -476,6 +476,17 @@ test('a chat can be renamed and its recording deleted', async () => {
   assert.equal(api.model.active.meta.userTitle, 'My cart work');
 });
 
+test('a refresh reuses files that did not change and recomputes the ones that did', async () => {
+  const a = file('a.txt');
+  const second = file('second.txt');
+  await api.model.refresh();
+  assert.equal(file('a.txt').pending, a.pending, 'unchanged file reused');
+  writeFileSync(abs('second.txt'), 'edited by hand\n');
+  await api.model.refresh();
+  assert.notEqual(file('second.txt').pending, second.pending, 'changed file recomputed');
+  assert.equal(file('second.txt').liveText, 'edited by hand\n');
+});
+
 async function run() {
   const failures = [];
   for (const t of tests) {

@@ -11,7 +11,7 @@ import { runTests } from '@vscode/test-electron';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const extensionDevelopmentPath = path.resolve(here, '..');
 const recorder = path.resolve(here, '../../../plugin/dist/recorder.cjs');
-const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'changetrail-it-root-')));
+const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'changetrail-it-root-')));
 const home = mkdtempSync(path.join(tmpdir(), 'changetrail-it-home-'));
 const userData = mkdtempSync(path.join(tmpdir(), 'changetrail-it-user-'));
 const env = { ...process.env, CHANGETRAIL_HOME: home, CLAUDE_PROJECT_DIR: root };

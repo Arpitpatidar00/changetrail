@@ -97,6 +97,11 @@ export class ChatModel implements vscode.Disposable {
   private refreshTimer: NodeJS.Timeout | undefined;
   /** Diff stats per blob pair (blobs never change). */
   private readonly statsCache = new Map<string, DiffStats>();
+  /** Last computed state per file and what it was computed from (see computeFile). */
+  private readonly memo = new Map<
+    string,
+    { key: string; liveText: string | null; state: FileState | undefined }
+  >();
 
   constructor(private readonly workspaces: Workspaces) {
     this.subs.push(
@@ -211,6 +216,7 @@ export class ChatModel implements vscode.Disposable {
         this.emitter.fire();
         return;
       }
+      if (this.active?.meta.sessionId !== chosen.meta.sessionId) this.memo.clear();
       const session = chosen.root.store.session(chosen.meta.sessionId);
       const view = buildView(chosen.meta, session.readEvents());
       const review = session.review();
@@ -273,14 +279,49 @@ export class ChatModel implements vscode.Disposable {
     }
   }
 
+  /**
+   * A file's state, reused when nothing it depends on changed: its recorded
+   * history, its review base, its live text and the provenance setting. Every
+   * recorded event refreshes the chat, so in a big chat this skips re-diffing
+   * all the files the event did not touch.
+   */
   private async computeFile(
     root: RootStore,
     entry: FileEntry,
     review: ReviewState,
   ): Promise<FileState | undefined> {
     const abs = absolutePath(entry.path, root.root);
-    const uri = vscode.Uri.file(abs);
     const live = await this.liveText(abs);
+    const reviewBase = review.files[entry.path]?.reviewBase ?? entry.baseline;
+    const last = entry.changes.at(-1);
+    const key = [
+      root.root,
+      entry.changes.length,
+      entry.drifts.length,
+      last?.seq,
+      entry.drifts.at(-1)?.seq,
+      entry.lastAfter,
+      entry.oldPath,
+      reviewBase,
+      settings().treatMyEditsAsReviewed,
+    ].join('|');
+    const hit = this.memo.get(abs);
+    if (hit && hit.key === key && hit.liveText === live.text) {
+      return hit.state && { ...hit.state, entry, liveVersion: live.version };
+    }
+    const state = await this.computeFresh(root, entry, review, live);
+    this.memo.set(abs, { key, liveText: live.text, state });
+    return state;
+  }
+
+  private async computeFresh(
+    root: RootStore,
+    entry: FileEntry,
+    review: ReviewState,
+    live: { text: string | null; version: number },
+  ): Promise<FileState | undefined> {
+    const abs = absolutePath(entry.path, root.root);
+    const uri = vscode.Uri.file(abs);
     const reviewBase = review.files[entry.path]?.reviewBase ?? entry.baseline;
     const status = fileStatus(entry.baseline, live.text === null ? null : 'live', entry.oldPath);
     const restorable = !entry.content && (entry.baseline !== null || live.text !== null);
