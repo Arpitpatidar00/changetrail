@@ -17,6 +17,7 @@ import { registerCommands } from './commands';
 import { recorderConfig, settings } from './util/settings';
 import { log } from './util/log';
 import { repairRecorderInstall } from './setup/install';
+import { registrations } from './setup/environment';
 
 /** Returned from activate() for integration tests. */
 export interface ChangeTrailApi {
@@ -87,6 +88,7 @@ export function activate(ctx: vscode.ExtensionContext): ChangeTrailApi {
     } catch (err) {
       log.error('Could not check the recorder install', err);
     }
+    void offerRecorderInstall(ctx, workspaces);
   }, 0);
   log.info(
     `ChangeTrail ${String(ctx.extension.packageJSON.version)} activated in ${(performance.now() - t0).toFixed(0)} ms (${workspaces.all().length} root(s))`,
@@ -96,4 +98,27 @@ export function activate(ctx: vscode.ExtensionContext): ChangeTrailApi {
 
 export function deactivate(): void {
   // Disposables registered on the context clean up everything.
+}
+
+const OFFERED_INSTALL = 'changetrail.offeredRecorderInstall';
+
+/**
+ * First run: nothing is recorded until the recorder's hooks are in Claude
+ * Code. Asks once, and only when there is no recorder and no recording.
+ */
+async function offerRecorderInstall(
+  ctx: vscode.ExtensionContext,
+  workspaces: Workspaces,
+): Promise<void> {
+  if (ctx.globalState.get(OFFERED_INSTALL)) return;
+  const reg = registrations();
+  if (reg.plugin || reg.settingsHooks || workspaces.sessions().length > 0) return;
+  await ctx.globalState.update(OFFERED_INSTALL, true);
+  const pick = await vscode.window.showInformationMessage(
+    'ChangeTrail records what each Claude Code chat changes so you can review it here. Install the recorder to start (one click; your other Claude Code settings are kept).',
+    'Install recorder',
+    'Later',
+  );
+  if (pick === 'Install recorder')
+    await vscode.commands.executeCommand('changetrail.installRecorder');
 }

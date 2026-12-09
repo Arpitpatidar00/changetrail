@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Asks once to install the recorder.** On first run, if no recorder is installed and no chat has been recorded yet, ChangeTrail offers to install it (**Install recorder** / **Later**). It doesn't ask again.
+- Accepting a file Claude deleted now keeps it reviewed. Before, it came back as still to review.
+- Fixed: a view could briefly show stale counts when two refreshes overlapped (for example, Claude writing files while you click). Overlapping refreshes now wait for the newest one.
+- The Review card wraps its counts instead of cutting them off in a narrow sidebar, and the second section is now called **Other files**.
+- New Marketplace page: what ChangeTrail does for you, every feature, and a demo.
+
 ## 0.4.0
 
 - **⚠ Needs attention.** Changes that deserve a closer look are flagged and shown first in the Review card, with a warning above the change in the editor and ⚠ in the Changes view: tests edited, skipped or stripped of assertions; checks silenced (`eslint-disable`, `@ts-ignore`, `as any`, `# type: ignore`, `noqa`); leftovers (`TODO`, `console.log`, `debugger`, "not implemented"); dependency, lockfile, CI, Docker and database-migration changes; large deletions. It reads only the diff, nothing runs.

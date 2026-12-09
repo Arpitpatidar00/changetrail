@@ -6,6 +6,8 @@
 
 Per-chat change review for Claude Code. For every chat, see exactly what it changed, grouped by prompt, and accept or reject it inline in VS Code, Antigravity, Cursor and VSCodium.
 
+![ChangeTrail: review a Claude Code chat's changes, accept or reject inline](docs/assets/demo.gif)
+
 ## Install
 
 - **VS Code:** [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=changetrail.changetrail), or search **ChangeTrail** in Extensions.

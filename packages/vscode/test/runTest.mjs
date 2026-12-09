@@ -31,6 +31,11 @@ writeFileSync(
           'workbench.secondarySideBar.defaultVisibility': 'hidden',
           'chat.disableAIFeatures': true,
           'editor.minimap.enabled': false,
+          'window.zoomLevel': Number(process.env.DEMO_ZOOM ?? 0),
+          'window.title': '${activeEditorShort}${separator}shop-app',
+          'typescript.validate.enable': false,
+          'javascript.validate.enable': false,
+          'workbench.activityBar.location': 'default',
           ...(process.env.DEMO_THEME ? { 'workbench.colorTheme': process.env.DEMO_THEME } : {}),
         }
       : {}),
@@ -53,10 +58,11 @@ const sh = (cmd, args) => {
 };
 const file = (rel, content) => writeFileSync(path.join(root, rel), content);
 let n = 0;
+let sessionId = 'it-session-1';
 const hook = (event, fields = {}) => {
   const r = spawnSync(process.execPath, [recorder], {
     input: JSON.stringify({
-      session_id: 'it-session-1',
+      session_id: sessionId,
       cwd: root,
       prompt_id: 'p1',
       hook_event_name: event,
@@ -126,6 +132,9 @@ hook('Stop', {
 });
 
 if (process.env.CHANGETRAIL_SUITE?.includes('demo')) {
+  // The demo is its own, newest chat: only its files show.
+  sessionId = 'demo-session';
+  hook('SessionStart', { source: 'startup' });
   const mk = (rel, t) => {
     spawnSync('mkdir', ['-p', path.dirname(path.join(root, rel))]);
     file(rel, t);
@@ -152,6 +161,18 @@ export function formatPrice(n: number): string {
 `;
   mk('src/cart.ts', cart);
   mk('src/util.ts', 'export const clamp=(n:number,a:number,b:number)=>Math.min(b,Math.max(a,n))\n');
+  const cartTest = `import { applyDiscount, subtotal } from './cart';
+
+test('subtotal adds up the items', () => {
+  expect(subtotal([{ id: 'a', price: 250, qty: 2 }])).toBe(500);
+});
+
+test('discount rounds to whole cents', () => {
+  expect(applyDiscount(999, 15)).toBe(849);
+  expect(applyDiscount(1000, 150)).toBe(0);
+});
+`;
+  mk('src/cart.test.ts', cartTest);
   sh('git', ['add', '-A']);
   sh('git', ['commit', '-qm', 'demo']);
   hook('UserPromptSubmit', {
@@ -176,6 +197,14 @@ export function formatPrice(n: number): string {
           'export interface Item',
           "import { clamp } from './util';\n\nexport interface Item",
         ),
+    ),
+  );
+  tool('Edit', 'src/cart.test.ts', () =>
+    mk(
+      'src/cart.test.ts',
+      cartTest
+        .replace("test('discount rounds", "test.skip('discount rounds")
+        .replace('  expect(applyDiscount(1000, 150)).toBe(0);\n', ''),
     ),
   );
   tool('Write', 'src/money.test.ts', () =>
@@ -260,6 +289,7 @@ try {
       DEMO_FILE: process.env.DEMO_FILE ?? '',
       DEMO_HOLD_MS: process.env.DEMO_HOLD_MS ?? '',
       DEMO_WALKTHROUGH: process.env.DEMO_WALKTHROUGH ?? '',
+      DEMO_MARKERS: process.env.DEMO_MARKERS ?? '',
     },
   });
 } catch (err) {

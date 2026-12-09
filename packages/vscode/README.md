@@ -4,16 +4,48 @@
 [![Open VSX](https://img.shields.io/open-vsx/v/changetrail/changetrail?label=Open%20VSX)](https://open-vsx.org/extension/changetrail/changetrail)
 [![GitHub](https://img.shields.io/github/stars/Arpitpatidar00/changetrail?style=social)](https://github.com/Arpitpatidar00/changetrail)
 
-In Auto or Accept-edits mode, Claude Code edits many files quickly, and `git status` mixes them with everything else you have uncommitted. ChangeTrail shows **exactly what one chat changed**, grouped by the prompt that changed it, and lets you **accept or reject each change inline**.
+**Review what Claude Code changed, chat by chat, like a pull request.** ChangeTrail records every file each Claude Code chat touches, groups the changes by the prompt that made them, flags the risky ones, and lets you accept or reject each change inline. Your git history and `.git` stay untouched.
 
-- **Only this chat's files.** Your earlier edits and unrelated changes are excluded, even with thousands of other uncommitted files.
-- **Grouped by prompt.** Each turn shows your prompt, Claude's end-of-turn summary, and the files it touched.
-- **⚠ Needs attention first.** Changes that deserve a closer look are flagged and listed first: tests edited, skipped or stripped of assertions, checks silenced (`eslint-disable`, `@ts-ignore`, `as any`, `# type: ignore`), leftovers (`TODO`, `console.log`, `debugger`), dependency, lockfile, CI, Docker or migration changes, and large deletions.
-- **Inline review.** Changed lines are highlighted, and each change has ✓ Accept · ✗ Reject · ↺ Original · 💬 Ask Claude above it. Accept file, Reject file, Accept all and Reject all are also available.
-- **Exact undo.** Reject restores the original bytes, including line endings and BOM. Files Claude created go to the trash; files it deleted come back.
-- **Nothing slips past.** Files that change while a prompt runs but not through a tool call Claude Code reports (an MCP tool, a dev server, a code generator) are listed under **Other changes** for that prompt.
-- **The flow.** The Timeline lists each step in order (`Edit CleanupPlanRow.tsx +12 −9`, `Bash: npm run format · 11 files`). The Walkthrough steps you through every change in the order Claude made it.
-- **Commit just this chat.** The "Claude chat" Source Control view stages or commits only this chat's changes, or only the ones you accepted.
+![ChangeTrail: review a Claude Code chat's changes, accept or reject inline](https://raw.githubusercontent.com/Arpitpatidar00/changetrail/main/docs/assets/demo.gif)
+
+## How it helps you
+
+| Without ChangeTrail                                                                                   | With ChangeTrail                                                                                                  |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| After a long session, `git status` mixes Claude's edits with your own uncommitted work.               | Each chat has its own list: **only the files that chat changed**, even with thousands of other uncommitted files. |
+| You can't tell which prompt made which change.                                                        | Changes are **grouped by prompt**, with your prompt and Claude's summary next to them.                            |
+| Claude "fixes" failing tests by skipping them, or silences errors with `@ts-ignore`, and you miss it. | **⚠ Needs attention** puts those changes first: skipped tests, removed assertions, silenced checks, risky files.  |
+| Undoing one bad change means digging through `git diff` by hand; undoing a file loses your own edits. | **✕ Reject** one change, a file or everything left, byte-exact, and your accepted changes and own edits stay.     |
+| Changes from MCP tools or background processes show up unnoticed.                                     | They're listed under **Other changes** for the prompt that ran while they happened.                               |
+| Committing means picking Claude's changes out of everything else.                                     | **Commit just this chat** (or only what you accepted), with a message drafted from Claude's summaries.            |
+
+## Features
+
+**Review**
+
+- **Inline review:** each change opens as a one-column diff with `✓ Accept | ✕ Reject` above it. Keyboard: `Ctrl/Cmd+;` then `Y` / `N`.
+- **Review card:** what is left to review at a glance (`3 files to review +12 −4`), Accept all / Reject all, and "All changes reviewed" when you are done.
+- **⚠ Needs attention:** tests edited, skipped or stripped of assertions; `eslint-disable`, `@ts-ignore`, `as any`, `# type: ignore`, `noqa`; leftover `TODO`, `console.log`, `debugger`; dependency, lockfile, CI, Docker and migration changes; large deletions. Read from the diff only, nothing runs.
+- **Accept one prompt's changes:** a file changed by several prompts is listed under each, and ✓ on a prompt accepts only that prompt's changes.
+- **Reject keeps what you accepted:** Reject undoes only what is still to review. Line endings and BOM are kept; files Claude created go to the trash, files it deleted come back.
+- **Tell Claude why:** after a reject you can add a reason; with reject notes on, Claude sees it on your next prompt so it doesn't redo the change.
+- **Walkthrough:** step through every change in the order Claude made it.
+
+**Understand**
+
+- **Grouped by prompt:** each prompt with Claude's end-of-prompt summary and the files it touched.
+- **Timeline:** every step in order (`Edit cart.ts +12 −9`, `Bash: npm run format · 11 files`), with stopped prompts marked.
+- **Who changed what:** your own edits are kept apart from Claude's (and hidden from the review by default); edits from another chat are labelled.
+- **Other changes:** files changed during a prompt by MCP tools, dev servers or code generators.
+- **Chats list:** every chat with how much is left to review; rename or delete a recording.
+
+**Ship**
+
+- **Commit just this chat**, or only the changes you accepted, from the "Claude chat" Source Control view. The commit message is drafted from Claude's summary of each prompt.
+- **Committed means reviewed:** files you commit as they are are marked reviewed (commits Claude makes itself are not).
+- **Export a summary** of the chat for a pull request.
+
+Works in VS Code, Antigravity, Cursor and VSCodium, with Claude Code in the terminal, the VS Code panel or the Desktop app. Everything stays on your machine: no network, no telemetry.
 
 ## Getting started
 
@@ -45,8 +77,6 @@ The recorder always exits successfully and prints nothing, so it can never block
 | **Highlights**            | Opens the file normally. Added and changed lines get a green background, removed lines get a red marker (hover to see them), and Accept/Reject appear above each change.                                                                                          |
 
 The **Review** card at the top of the ChangeTrail sidebar sums up the chat (`N files changed +A −R`), lists each file with its line counts (hover a row for Accept / Reject), and has **Reject all** and **Accept all**. Accept file, Reject file and previous/next change are also in the editor title bar.
-
-Reject undoes only what is still to review: changes you accepted and your own edits stay. A file you commit exactly as it is counts as reviewed. The status bar, the Changes view and the Chats list all count what is left to review (whole-chat totals are in the tooltips), and only files still to review get a badge in the Explorer. Right-click a chat to rename it or delete its recording. Commit chat drafts the message from Claude's summary of each prompt. In the Changes view, a file changed by several prompts is listed under each of them with that prompt's line counts, and ✓ on a prompt accepts just that prompt's changes.
 
 Toggle with **ChangeTrail: Toggle highlights / inline diff** or the editor title button.
 

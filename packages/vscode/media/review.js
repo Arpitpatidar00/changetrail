@@ -160,7 +160,7 @@
         'Tests changed or skipped, checks silenced, leftovers, dependency or CI changes, large deletions';
       list.append(head);
       for (const r of flagged) list.append(row(r));
-      if (flagged.length < s.rows.length) list.append(el('li', 'section-head', 'Other changes'));
+      if (flagged.length < s.rows.length) list.append(el('li', 'section-head', 'Other files'));
     }
     for (const r of s.rows) if (!flagged.includes(r)) list.append(row(r));
 
@@ -169,7 +169,7 @@
     count.type = 'button';
     count.setAttribute('aria-expanded', String(!collapsed));
     count.append(
-      el('span', '', `${s.toReview} File${plural(s.toReview)} To Review`),
+      el('span', '', `${s.toReview} file${plural(s.toReview)}`),
       el('span', 'chevron', '⌃'),
     );
     count.addEventListener('click', () => {

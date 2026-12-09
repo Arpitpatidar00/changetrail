@@ -100,6 +100,8 @@ export class ChatModel implements vscode.Disposable {
   pinnedId: string | undefined;
   private files = new Map<string, FileState>();
   private generation = 0;
+  /** The newest refresh, so a superseded one can wait for it. */
+  private latestRefresh: Promise<void> = Promise.resolve();
   private readonly subs: vscode.Disposable[] = [];
   private readonly docTimers = new Map<string, NodeJS.Timeout>();
   private refreshTimer: NodeJS.Timeout | undefined;
@@ -206,9 +208,16 @@ export class ChatModel implements vscode.Disposable {
     this.refreshTimer = setTimeout(() => void this.refresh(), delay);
   }
 
-  /** Reloads the active chat from the store and recomputes every file. */
-  async refresh(): Promise<void> {
-    const gen = ++this.generation;
+  /**
+   * Reloads the active chat from the store and recomputes every file. Resolves
+   * once the newest state is in place, even if a later refresh superseded this one.
+   */
+  refresh(): Promise<void> {
+    this.latestRefresh = this.reload(++this.generation);
+    return this.latestRefresh;
+  }
+
+  private async reload(gen: number): Promise<void> {
     try {
       const all = this.workspaces.sessions();
       const autoFollow = settings().autoFollowActiveChat;
@@ -232,7 +241,7 @@ export class ChatModel implements vscode.Disposable {
       const results = await Promise.all(
         view.files.map((entry) => this.computeFile(chosen.root, entry, review)),
       );
-      if (gen !== this.generation) return; // A newer refresh superseded this one.
+      if (gen !== this.generation) return this.latestRefresh; // Superseded: wait for the newer one.
       for (const fs of results) if (fs) next.set(fs.uri.fsPath, fs);
       this.active = { root: chosen.root, meta: chosen.meta, view, review };
       this.files = next;
@@ -300,7 +309,7 @@ export class ChatModel implements vscode.Disposable {
   ): Promise<FileState | undefined> {
     const abs = absolutePath(entry.path, root.root);
     const live = await this.liveText(abs);
-    const reviewBase = review.files[entry.path]?.reviewBase ?? entry.baseline;
+    const reviewBase = reviewBaseOf(review, entry);
     const last = entry.changes.at(-1);
     const key = [
       root.root,
@@ -330,7 +339,7 @@ export class ChatModel implements vscode.Disposable {
   ): Promise<FileState | undefined> {
     const abs = absolutePath(entry.path, root.root);
     const uri = vscode.Uri.file(abs);
-    const reviewBase = review.files[entry.path]?.reviewBase ?? entry.baseline;
+    const reviewBase = reviewBaseOf(review, entry);
     const status = fileStatus(entry.baseline, live.text === null ? null : 'live', entry.oldPath);
     const restorable = !entry.content && (entry.baseline !== null || live.text !== null);
 
@@ -490,4 +499,13 @@ function countLines(text: string): number {
   let n = 1;
   for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) n++;
   return n;
+}
+
+/**
+ * What has been reviewed of a file: its review base, or the baseline when
+ * nothing was. A base of `null` is real (an accepted deletion), not missing.
+ */
+function reviewBaseOf(review: ReviewState, entry: FileEntry): Blob {
+  const r = review.files[entry.path];
+  return r ? r.reviewBase : entry.baseline;
 }

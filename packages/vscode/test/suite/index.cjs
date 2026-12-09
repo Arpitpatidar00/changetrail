@@ -2,7 +2,7 @@
 // each test is an async function; the first failure rejects run().
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { existsSync, readFileSync, writeFileSync } = require('node:fs');
+const { existsSync, readFileSync, unlinkSync, writeFileSync } = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const vscode = require('vscode');
@@ -487,6 +487,15 @@ test('a refresh reuses files that did not change and recomputes the ones that di
   assert.equal(file('second.txt').liveText, 'edited by hand\n');
 });
 
+test('awaiting a refresh that a newer one superseded still returns fresh state', async () => {
+  writeFileSync(abs('second.txt'), 'edited again\n');
+  const first = api.model.refresh();
+  const second = api.model.refresh(); // e.g. a file watcher firing meanwhile
+  await first;
+  assert.equal(file('second.txt').liveText, 'edited again\n');
+  await second;
+});
+
 test('reject works right after Claude writes a file that is open in an editor', async () => {
   const doc = await vscode.workspace.openTextDocument(abs('a.txt'));
   await vscode.window.showTextDocument(doc);
@@ -561,6 +570,23 @@ test('files changed during a prompt without a tool call are listed as other chan
     !turnGroup(t).files.some((x) => x.entry.path === 'generated.js'),
     "not mixed with Claude's changes",
   );
+});
+
+test('accepting a file Claude deleted keeps it reviewed', async () => {
+  writeFileSync(abs('old-notes.txt'), 'obsolete\n');
+  promptId = 'p-11';
+  hook('UserPromptSubmit', { prompt: 'Remove the old notes' });
+  claudeEdit('old-notes.txt', () => unlinkSync(abs('old-notes.txt')));
+  hook('Stop', { last_assistant_message: 'Removed old-notes.txt.' });
+  const f = await waitFor(
+    () => file('old-notes.txt')?.status === 'D' && file('old-notes.txt'),
+    'deletion recorded',
+  );
+  assert.equal(api.model.isPending(f), true);
+  await api.review.acceptFile(f);
+  assert.equal(api.model.isPending(file('old-notes.txt')), false, 'reviewed after accept');
+  await api.model.refresh();
+  assert.equal(api.model.isPending(file('old-notes.txt')), false, 'still reviewed after reload');
 });
 
 async function run() {

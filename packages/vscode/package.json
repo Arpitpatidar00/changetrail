@@ -1,7 +1,7 @@
 {
   "name": "changetrail",
   "displayName": "ChangeTrail: Review Claude Code changes per chat",
-  "description": "See exactly what each Claude Code chat changed, grouped by prompt, and accept or reject it inline.",
+  "description": "Review what each Claude Code chat changed, like a pull request: grouped by prompt, risky changes (skipped tests, @ts-ignore) flagged first, accept or reject inline, commit just that chat.",
   "version": "0.4.0",
   "publisher": "changetrail",
   "license": "MIT",

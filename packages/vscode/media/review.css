@@ -49,9 +49,8 @@ button {
 .summary .what {
   flex: 1;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Wrap rather than cut the counts in a narrow sidebar. */
+  overflow-wrap: anywhere;
 }
 
 .stat {
