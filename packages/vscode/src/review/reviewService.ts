@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import {
@@ -142,7 +142,13 @@ export class ReviewService implements vscode.Disposable {
     const wasDirty = doc.isDirty;
     const text = doc.getText();
     if (stripBom(text) !== stripBom(file.liveText)) {
-      // The document changed under us; recompute and let the user retry.
+      // A clean document can lag behind a write to disk (it reloads on the
+      // file watcher's schedule): the disk is the truth then, so reject there.
+      if (!wasDirty && (await this.rejectOnDisk(file, hunks))) {
+        await this.recordRejections(file, hunks, note);
+        return true;
+      }
+      // Unsaved edits changed it under us; recompute and let the user retry.
       await this.model.recomputeUri(file.uri);
       return false;
     }
@@ -162,6 +168,48 @@ export class ReviewService implements vscode.Disposable {
       return false;
     }
     if (!wasDirty) await doc.save();
+    await this.recordRejections(file, hunks, note);
+    return true;
+  }
+
+  /**
+   * Undoes the changes in the file on disk, when it still holds exactly the
+   * text they were computed from. Keeps the BOM and the file's line endings.
+   */
+  private async rejectOnDisk(file: FileState, hunks: readonly PendingHunk[]): Promise<boolean> {
+    let disk: string;
+    try {
+      disk = (await readFile(file.uri.fsPath)).toString('utf8');
+    } catch {
+      return false;
+    }
+    if (disk !== file.liveText) return false;
+    const bom = disk.startsWith('\uFEFF') ? '\uFEFF' : '';
+    const eol = disk.includes('\r\n') ? '\r\n' : '\n';
+    let lines = splitLines(stripBom(disk));
+    // Bottom-up, so each change's position is still valid.
+    for (const ph of hunks.toSorted((a, b) => b.hunk.newStart - a.hunk.newStart)) {
+      const h = ph.hunk;
+      lines = [
+        ...lines.slice(0, h.newStart),
+        ...withEol(h.removed, eol),
+        ...lines.slice(h.newStart + h.newLines),
+      ];
+    }
+    try {
+      await writeFile(file.uri.fsPath, bom + lines.join(''));
+    } catch (err) {
+      log.error(`Reject on disk ${file.entry.path}`, err);
+      return false;
+    }
+    return true;
+  }
+
+  private async recordRejections(
+    file: FileState,
+    hunks: readonly PendingHunk[],
+    note?: string,
+  ): Promise<void> {
     const ts = new Date().toISOString();
     const rejections: Rejection[] = hunks.map((ph) => ({
       ts,
@@ -175,7 +223,6 @@ export class ReviewService implements vscode.Disposable {
       r.rejections.push(...rejections);
     });
     await this.model.recomputeUri(file.uri);
-    return true;
   }
 
   /** Adds your reason to the latest rejection in this file (asked after the reject). */

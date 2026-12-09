@@ -3,6 +3,7 @@
 ## 0.3.7
 
 - **Faster in big chats.** Each recorded step used to recompute every file in the chat; now only the files that changed are recomputed (the rest are reused). In a 150-file chat that saves roughly 175 ms of work on every step while Claude is busy.
+- Reject no longer silently does nothing when the file is open in an editor that has not yet reloaded what Claude just wrote; the change is undone in the file on disk.
 - **Tested on every platform.** The tests that drive a real VS Code now run on Windows and Linux as well as macOS before each release.
 
 ## 0.3.6

@@ -487,6 +487,25 @@ test('a refresh reuses files that did not change and recomputes the ones that di
   assert.equal(file('second.txt').liveText, 'edited by hand\n');
 });
 
+test('reject works right after Claude writes a file that is open in an editor', async () => {
+  const doc = await vscode.workspace.openTextDocument(abs('a.txt'));
+  await vscode.window.showTextDocument(doc);
+  promptId = 'p-8';
+  sessionId = 'it-session-1';
+  hook('UserPromptSubmit', { prompt: 'Shout line 3' });
+  claudeEdit('a.txt', editA('line 3\n', 'LINE THREE\n'));
+  hook('Stop', { last_assistant_message: 'Done.' });
+  // No wait for the editor to reload: the document may still show the old text.
+  await api.model.refresh();
+  const f = file('a.txt');
+  const ph = f.pending.find((p) => p.hunk.added[0] === 'LINE THREE\n');
+  assert.ok(ph, 'the new change is pending');
+  assert.equal(await api.review.rejectHunk(f, ph.id, f.liveVersion), true, 'reject applied');
+  const text = readFileSync(abs('a.txt'), 'utf8');
+  assert.ok(text.includes('line 3\n') && !text.includes('LINE THREE'), 'change undone on disk');
+  await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+});
+
 async function run() {
   const failures = [];
   for (const t of tests) {
