@@ -222,10 +222,19 @@ function onPrompt(
   storePrompts: boolean,
   injectNotes: boolean,
 ): HandleResult {
-  const { input, state, session, meta } = ctx;
+  const { input, state, session, meta, ws } = ctx;
+  // The previous prompt was interrupted (no Stop): check it now.
+  if (state.turnTree) recordExternalChanges(ctx, `${key}:prev`, state.turn);
   const turn = state.turn + 1;
   const prompt = storePrompts ? truncate(input.prompt ?? '', PROMPT_LIMIT) : '';
   session.append(state, { type: 'turn_start', key, turn, promptId: input.promptId, prompt });
+  if (canSnapshot(ws.root)) {
+    try {
+      state.turnTree = ws.git.snapshot();
+    } catch (err) {
+      ws.logError('turn snapshot', err);
+    }
+  }
   if (!meta.title && prompt) meta.title = truncate(prompt.replace(/\s+/g, ' ').trim(), 80);
   if (!injectNotes) return {};
   const notes = rejectNotes(session, state);
@@ -491,8 +500,56 @@ function onTodos(ctx: Ctx, key: string): void {
   }
 }
 
+/**
+ * Files that changed during the prompt without a tool call the recorder saw
+ * (MCP tools, background processes, or the user typing meanwhile): the
+ * prompt's start and end snapshots differ where this chat's record does not.
+ */
+function recordExternalChanges(ctx: Ctx, key: string, turn: number): void {
+  const { state, ws, session } = ctx;
+  const start = state.turnTree;
+  delete state.turnTree;
+  if (!start || !canSnapshot(ws.root)) return;
+  try {
+    const end = ws.git.snapshot();
+    state.lastTree = end;
+    const policy = ws.policy();
+    for (const ch of ws.git.diffTrees(start, end)) {
+      if (ch.path in state.lastKnown) {
+        // A file this chat changed, edited by someone else: drift, as before.
+        const known = state.lastKnown[ch.path] ?? null;
+        if (known !== ch.after && !state.contentFlags[ch.path])
+          recordDrift(ctx, ch.path, known, ch.after);
+        continue;
+      }
+      // Another chat's own change, not this prompt's.
+      if (findOtherSession(ctx, ch.path, ch.after)) continue;
+      const before = ch.before;
+      const flag = ch.after
+        ? classifyFile(absolutePath(ch.path, ws.root), ch.path, policy)
+        : undefined;
+      session.append(state, {
+        type: 'file_change',
+        key: `${key}:${ch.path}`,
+        turn,
+        toolUseId: `external:${turn}`,
+        tool: 'Other',
+        author: 'external',
+        path: ch.path,
+        ...(ch.oldPath ? { oldPath: ch.oldPath } : {}),
+        before,
+        after: ch.after,
+        ...(flag ? { flags: { content: flag } } : {}),
+      });
+    }
+  } catch (err) {
+    ws.logError('external changes', err);
+  }
+}
+
 function onStop(ctx: Ctx, key: string): void {
   const { state, input } = ctx;
+  recordExternalChanges(ctx, `${key}:ext`, ctx.turn);
   const started = state.turnStartedAt[String(ctx.turn)];
   ctx.session.append(state, {
     type: 'turn_end',

@@ -262,6 +262,7 @@ export class SessionStore {
     const rebuilt = foldState(this.readEvents());
     if (cached) {
       rebuilt.lastTree = cached.lastTree;
+      rebuilt.turnTree = cached.turnTree;
       rebuilt.injectedUpTo = cached.injectedUpTo ?? 0;
     }
     return rebuilt;

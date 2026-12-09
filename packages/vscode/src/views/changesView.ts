@@ -126,6 +126,7 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
     const turns = new Map<number, TurnEntry>((view?.turns ?? []).map((t) => [t.turn, t]));
     const byTurn = new Map<number, FileState[]>();
     const formatting = new Map<string, FileState[]>();
+    const other = new Map<number, FileState[]>();
     const generated: FileState[] = [];
     const outside: FileState[] = [];
     for (const f of files) {
@@ -134,16 +135,25 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
         const cmd = f.entry.changes[0]?.command ?? 'formatter';
         formatting.set(cmd, [...(formatting.get(cmd) ?? []), f]);
       } else if (hideFormatting && f.entry.generated) generated.push(f);
-      else
+      else {
+        // Changed only outside Claude's tool calls: its own group per prompt.
+        const target = f.entry.authors.every((a) => a === 'external') ? other : byTurn;
         // A file changed by several prompts is listed under each of them.
         for (const n of f.entry.turns.length ? f.entry.turns : [f.entry.firstTurn]) {
           if (this.filters.toReviewOnly && !f.pendingTurns.has(n)) continue;
-          byTurn.set(n, [...(byTurn.get(n) ?? []), f]);
+          target.set(n, [...(target.get(n) ?? []), f]);
+          if (!byTurn.has(n)) byTurn.set(n, []);
         }
+      }
     }
     const nodes: ChangesNode[] = [];
     for (const [n, fs] of [...byTurn.entries()].toSorted(([a], [b]) => a - b)) {
       const t = turns.get(n);
+      if (fs.length === 0) {
+        const ext = other.get(n);
+        if (ext?.length) nodes.push(this.otherGroup(n, ext));
+        continue;
+      }
       const prompt = (t?.prompt ?? '').replace(/\s+/g, ' ').trim();
       const tip = new vscode.MarkdownString();
       tip.appendMarkdown(
@@ -162,6 +172,8 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
         icon: 'comment',
         turn: n,
       });
+      const ext = other.get(n);
+      if (ext?.length) nodes.push(this.otherGroup(n, ext));
     }
     for (const [cmd, fs] of formatting) {
       nodes.push({
@@ -230,7 +242,8 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
     // What is left to review; the chat's (and the prompt's) totals are in the tooltip.
     const left = this.model.pendingStats(f, node.turn);
     const counts = f.content ? f.content : pending ? `+${left.added} −${left.removed}` : '✓';
-    item.description = `${counts}  ${dir === '.' ? '' : truncate(dir, 40)}`.trimEnd();
+    const warn = pending && f.attention.length ? '⚠ ' : '';
+    item.description = `${warn}${counts}  ${dir === '.' ? '' : truncate(dir, 40)}`.trimEnd();
     item.tooltip = fileTooltip(f, pending, node.turn, t);
     item.contextValue = [
       'file',
@@ -246,6 +259,23 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
       arguments: [f.uri.toString()],
     };
     return item;
+  }
+
+  /** Files a prompt changed outside the tool calls ChangeTrail saw. */
+  private otherGroup(n: number, files: FileState[]): ChangesNode {
+    return {
+      kind: 'group',
+      id: `other:${n}`,
+      label: `T${n} · Other changes`,
+      description: this.countLabel(files, n),
+      tooltip: new vscode.MarkdownString(
+        'Files that changed while this prompt ran, but not through a tool call ChangeTrail saw: an MCP tool, a background process (dev server, code generator), or you editing meanwhile.',
+      ),
+      files,
+      collapsed: false,
+      icon: 'question',
+      turn: n,
+    };
   }
 
   /** `2 of 5 to review`, or `5 files ✓` once all are reviewed. */
@@ -296,9 +326,15 @@ function fileTooltip(
   md.appendMarkdown(
     `Turns: ${f.entry.turns.map((t) => `T${t}`).join(', ')} · ${f.entry.changes.length} step${f.entry.changes.length === 1 ? '' : 's'}`,
   );
-  const authors = f.entry.authors.map((a) => (a === 'claude-bash' ? 'Claude·Bash' : 'Claude·Edit'));
+  const authors = f.entry.authors.map((a) =>
+    a === 'claude-bash' ? 'Claude·Bash' : a === 'external' ? 'Other' : 'Claude·Edit',
+  );
   md.appendMarkdown(` · ${authors.join(', ')}`);
   if (f.entry.agentTypes.length) md.appendMarkdown(` · subagent: ${f.entry.agentTypes.join(', ')}`);
+  if (pending && f.attention.length)
+    md.appendMarkdown(
+      `\n\n$(warning) **Needs attention:** ${f.attention.map((a) => escapeMd(a.label)).join(' · ')}`,
+    );
   if (f.hiddenMine)
     md.appendMarkdown(
       `\n\n${f.hiddenMine} change${f.hiddenMine === 1 ? '' : 's'} you made yourself (not listed).`,

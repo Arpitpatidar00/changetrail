@@ -15,6 +15,8 @@ export interface ReviewRow {
   added: number;
   removed: number;
   pending: boolean;
+  /** Needs-attention labels ("removes 2 assertions"). */
+  attention: string[];
 }
 
 /** What the card shows; also returned by the extension API for tests. */
@@ -30,6 +32,8 @@ export interface ReviewSnapshot {
   pendingRemoved: number;
   /** Only the files still to review: accepted files leave the card. */
   rows: ReviewRow[];
+  /** Files still to review that need a closer look. */
+  attention: number;
 }
 
 /** Commands the card may run, and nothing else. */
@@ -66,6 +70,7 @@ export function reviewSnapshot(model: ChatModel): ReviewSnapshot | undefined {
         added: p.added,
         removed: p.removed,
         pending: true,
+        attention: f.attention.map((a) => a.label),
       };
     });
   return {
@@ -77,6 +82,7 @@ export function reviewSnapshot(model: ChatModel): ReviewSnapshot | undefined {
     pendingAdded,
     pendingRemoved,
     rows,
+    attention: rows.filter((r) => r.attention.length > 0).length,
   };
 }
 

@@ -506,6 +506,63 @@ test('reject works right after Claude writes a file that is open in an editor', 
   await vscode.commands.executeCommand('workbench.action.closeAllEditors');
 });
 
+test('risky changes are flagged as needing attention', async () => {
+  writeFileSync(
+    abs('cart.test.js'),
+    "it('adds', () => {\n  expect(1 + 1).toBe(2);\n  expect(2 + 2).toBe(4);\n});\n",
+  );
+  promptId = 'p-9';
+  sessionId = 'it-session-1';
+  hook('UserPromptSubmit', { prompt: 'Make the tests pass' });
+  claudeEdit('cart.test.js', () =>
+    writeFileSync(abs('cart.test.js'), "it.skip('adds', () => {\n  expect(1 + 1).toBe(2);\n});\n"),
+  );
+  hook('Stop', { last_assistant_message: 'All tests pass now.' });
+  const f = await waitFor(() => file('cart.test.js'), 'cart.test.js recorded');
+  assert.deepEqual(
+    f.attention.map((a) => a.label),
+    ['skips a test', 'removes 1 assertion'],
+  );
+  const s = api.reviewCard.snapshot();
+  assert.equal(s.attention, 1);
+  assert.deepEqual(s.rows.find((r) => r.name === 'cart.test.js').attention, [
+    'skips a test',
+    'removes 1 assertion',
+  ]);
+  const doc = await vscode.workspace.openTextDocument(abs('cart.test.js'));
+  const lenses = await waitFor(async () => {
+    const l = await vscode.commands.executeCommand('vscode.executeCodeLensProvider', doc.uri);
+    return l && l.length ? l : undefined;
+  }, 'lenses');
+  assert.deepEqual(
+    lenses.filter((l) => l.command.title.startsWith('$(warning)')).map((l) => l.command.title),
+    ['$(warning) skips a test', '$(warning) removes 1 assertion'],
+  );
+  await api.review.acceptFile(f);
+});
+
+test('files changed during a prompt without a tool call are listed as other changes', async () => {
+  promptId = 'p-10';
+  hook('UserPromptSubmit', { prompt: 'Generate the API client with the MCP tool' });
+  claudeEdit('a.txt', editA('line 4\n', 'LINE FOUR\n'));
+  writeFileSync(abs('generated.js'), 'export const client = {};\n'); // An MCP tool's write.
+  hook('Stop', { last_assistant_message: 'Generated the client.' });
+  const g = await waitFor(() => file('generated.js'), 'generated.js listed');
+  assert.deepEqual(g.entry.authors, ['external']);
+  assert.equal(api.model.isPending(g), true, 'to review, not hidden as your own edit');
+  const t = turnOf('Generate the API client with the MCP tool');
+  const group = api.changes.getChildren().find((n) => n.kind === 'group' && n.id === `other:${t}`);
+  assert.ok(group, 'an "Other changes" group for the prompt');
+  assert.deepEqual(
+    group.files.map((x) => x.entry.path),
+    ['generated.js'],
+  );
+  assert.ok(
+    !turnGroup(t).files.some((x) => x.entry.path === 'generated.js'),
+    "not mixed with Claude's changes",
+  );
+});
+
 async function run() {
   const failures = [];
   for (const t of tests) {

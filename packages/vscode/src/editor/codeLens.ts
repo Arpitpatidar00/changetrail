@@ -47,6 +47,14 @@ export class ChatCodeLensProvider implements vscode.CodeLensProvider, vscode.Dis
       const at = new vscode.Range(r.start.line, 0, r.start.line, 0);
       const args = [uri, ph.id, doc.version];
       const chips = chipText(ph.origins, true);
+      if (ph.attention.length)
+        lenses.push(
+          new vscode.CodeLens(at, {
+            title: `$(warning) ${ph.attention.map((a) => a.label).join(' · ')}`,
+            command: '',
+            tooltip: 'Needs attention: look at this change before trusting the rest',
+          }),
+        );
       lenses.push(
         new vscode.CodeLens(at, {
           title: '$(check) Accept',

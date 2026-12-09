@@ -160,6 +160,43 @@ describe('recorder scenarios', () => {
     expect(drift).toMatchObject({ author: 'other-chat', otherSession: 'other-session' });
   });
 
+  it('S10b: files changed outside tool calls during a prompt are listed as other changes', () => {
+    const h = project();
+    h.file('dirty-before.txt', 'was already here\n'); // Not this prompt's.
+    h.prompt('use the codegen MCP tool');
+    h.edit('a.txt', 'edited by Claude\n');
+    h.file('src/generated.ts', 'export const gen = 1;\n'); // e.g. an MCP tool.
+    h.stop('Done.');
+    const byPath = Object.fromEntries(h.view().files.map((f) => [f.path, f]));
+    expect(byPath['a.txt']!.authors).toEqual(['claude-edit']);
+    expect(byPath['src/generated.ts']).toMatchObject({ authors: ['external'], turns: [1] });
+    expect(byPath['src/generated.ts']!.changes[0]).toMatchObject({ before: null, tool: 'Other' });
+    expect(byPath['dirty-before.txt']).toBeUndefined();
+  });
+
+  it('S10c: an interrupted prompt is checked when the next one starts', () => {
+    const h = project();
+    h.prompt('first, then interrupted');
+    h.file('late.txt', 'written while the prompt ran\n');
+    h.prompt('second');
+    h.stop('Done.');
+    const late = h.view().files.find((f) => f.path === 'late.txt');
+    expect(late).toMatchObject({ authors: ['external'], turns: [1] });
+  });
+
+  it('S10d: another chat writing a file this chat changed stays drift, not an other change', () => {
+    const h = project();
+    const other = h.fork('other-session');
+    other.start();
+    h.prompt('mine');
+    h.edit('a.txt', 'A\n');
+    other.prompt('theirs');
+    other.edit('src/app.ts', 'theirs\n');
+    h.stop('Done.');
+    const files = h.view().files.map((f) => f.path);
+    expect(files).toEqual(['a.txt']);
+  });
+
   it('S11: subagent edits carry the agent type', () => {
     const h = project();
     h.prompt('delegate');

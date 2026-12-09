@@ -8,8 +8,10 @@ In Auto or Accept-edits mode, Claude Code edits many files quickly, and `git sta
 
 - **Only this chat's files.** Your earlier edits and unrelated changes are excluded, even with thousands of other uncommitted files.
 - **Grouped by prompt.** Each turn shows your prompt, Claude's end-of-turn summary, and the files it touched.
+- **⚠ Needs attention first.** Changes that deserve a closer look are flagged and listed first: tests edited, skipped or stripped of assertions, checks silenced (`eslint-disable`, `@ts-ignore`, `as any`, `# type: ignore`), leftovers (`TODO`, `console.log`, `debugger`), dependency, lockfile, CI, Docker or migration changes, and large deletions.
 - **Inline review.** Changed lines are highlighted, and each change has ✓ Accept · ✗ Reject · ↺ Original · 💬 Ask Claude above it. Accept file, Reject file, Accept all and Reject all are also available.
 - **Exact undo.** Reject restores the original bytes, including line endings and BOM. Files Claude created go to the trash; files it deleted come back.
+- **Nothing slips past.** Files that change while a prompt runs but not through a tool call Claude Code reports (an MCP tool, a dev server, a code generator) are listed under **Other changes** for that prompt.
 - **The flow.** The Timeline lists each step in order (`Edit CleanupPlanRow.tsx +12 −9`, `Bash: npm run format · 11 files`). The Walkthrough steps you through every change in the order Claude made it.
 - **Commit just this chat.** The "Claude chat" Source Control view stages or commits only this chat's changes, or only the ones you accepted.
 

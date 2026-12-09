@@ -49,7 +49,9 @@
     const li = el('li', `row${r.pending ? '' : ' done'}${r.status === 'D' ? ' deleted' : ''}`);
     li.tabIndex = 0;
     li.setAttribute('role', 'button');
-    li.title = `${r.dir ? `${r.dir}/` : ''}${r.name}${r.pending ? '' : ' · reviewed'}`;
+    const flags = r.attention || [];
+    li.title = `${r.dir ? `${r.dir}/` : ''}${r.name}${r.pending ? '' : ' · reviewed'}${flags.length ? `\n⚠ ${flags.join(' · ')}` : ''}`;
+    if (flags.length) li.classList.add('attention');
     li.addEventListener('click', () => send('open', r.uri));
     li.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -84,6 +86,11 @@
       dir,
       actions,
     );
+    if (flags.length) {
+      const why = el('div', 'why');
+      for (const f of flags) why.append(el('span', 'flag', f));
+      li.append(why);
+    }
     return li;
   }
 
@@ -141,7 +148,21 @@
     );
 
     const list = el('ul', 'rows');
-    for (const r of s.rows) list.append(row(r));
+    // Risky changes first, under their own heading.
+    const flagged = s.rows.filter((r) => r.attention && r.attention.length);
+    if (flagged.length) {
+      const head = el(
+        'li',
+        'section-head',
+        `⚠ Needs attention · ${flagged.length} file${plural(flagged.length)}`,
+      );
+      head.title =
+        'Tests changed or skipped, checks silenced, leftovers, dependency or CI changes, large deletions';
+      list.append(head);
+      for (const r of flagged) list.append(row(r));
+      if (flagged.length < s.rows.length) list.append(el('li', 'section-head', 'Other changes'));
+    }
+    for (const r of s.rows) if (!flagged.includes(r)) list.append(row(r));
 
     const footer = el('div', 'footer');
     const count = /** @type {HTMLButtonElement} */ (el('button', 'count'));

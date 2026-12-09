@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { isClaudeOrigin, lineContent, sessionTitle, truncate } from '@changetrail/core';
+import { isPromptOrigin, lineContent, sessionTitle, truncate } from '@changetrail/core';
 import type { ChatModel, FileState, PendingHunk } from '../model/chatModel';
 import type { ReviewService } from '../review/reviewService';
 import { chipText, hunkLineRange } from '../editor/decorations';
@@ -33,7 +33,7 @@ export function orderedSteps(files: FileState[]): StepRef[] {
   const steps: Array<StepRef & { key: [number, number, number] }> = [];
   for (const file of files) {
     for (const ph of file.pending) {
-      const seqs = ph.origins.filter(isClaudeOrigin).map((o) => o.seq ?? Number.MAX_SAFE_INTEGER);
+      const seqs = ph.origins.filter(isPromptOrigin).map((o) => o.seq ?? Number.MAX_SAFE_INTEGER);
       const seq = seqs.length ? Math.min(...seqs) : Number.MAX_SAFE_INTEGER;
       steps.push({ file, ph, key: [seq, file.entry.firstSeq, ph.hunk.newStart] });
     }
@@ -127,7 +127,7 @@ export class WalkthroughPanel implements vscode.Disposable {
     }
     this.index = Math.max(0, Math.min(this.index, steps.length - 1));
     const { file, ph } = steps[this.index]!;
-    const claude = ph.origins.find(isClaudeOrigin);
+    const claude = ph.origins.find(isPromptOrigin);
     const turn = active.view.turns.find((t) => t.turn === (claude?.turn ?? file.entry.firstTurn));
     const msg: StepMessage = {
       type: 'step',

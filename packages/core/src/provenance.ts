@@ -3,7 +3,7 @@ import type { Blob } from './schema.js';
 import type { FileEntry } from './view.js';
 
 export type OriginKind =
-  'baseline' | 'claude-edit' | 'claude-bash' | 'user' | 'other-chat' | 'unknown';
+  'baseline' | 'claude-edit' | 'claude-bash' | 'external' | 'user' | 'other-chat' | 'unknown';
 
 export interface Origin {
   kind: OriginKind;
@@ -172,6 +172,14 @@ export function isClaudeOrigin(o: Origin): boolean {
   return o.kind === 'claude-edit' || o.kind === 'claude-bash';
 }
 
+/**
+ * Whether a line came from a prompt and so needs review: Claude's edits, and
+ * other changes made while the prompt ran (MCP tools, background processes).
+ */
+export function isPromptOrigin(o: Origin): boolean {
+  return isClaudeOrigin(o) || o.kind === 'external';
+}
+
 export function originLabel(o: Origin): string {
   switch (o.kind) {
     case 'claude-edit':
@@ -180,6 +188,8 @@ export function originLabel(o: Origin): string {
         : `Claude·${o.tool ?? 'Edit'}`;
     case 'claude-bash':
       return `Claude·Bash${o.command ? ` (${o.command.slice(0, 40)})` : ''}`;
+    case 'external':
+      return 'Other (MCP tool, process, or you)';
     case 'user':
       return 'You';
     case 'other-chat':

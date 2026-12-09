@@ -29,7 +29,12 @@ export interface SessionMeta {
 }
 
 export type ContentFlag = 'secret' | 'binary' | 'too-large';
-export type ChangeAuthor = 'claude-edit' | 'claude-bash';
+/**
+ * `external`: a file that changed during a prompt without a tool call the
+ * recorder saw (an MCP tool, a background process, or the user), found by
+ * comparing snapshots at the prompt's start and end.
+ */
+export type ChangeAuthor = 'claude-edit' | 'claude-bash' | 'external';
 export type DriftAuthor = 'user' | 'other-chat' | 'unknown';
 
 interface Base {
@@ -112,6 +117,8 @@ export interface SessionState {
   /** Turn start timestamps, for turn durations. */
   turnStartedAt: Record<string, string>;
   lastTree?: string;
+  /** Snapshot at the current prompt's start, for changes no tool call reported. */
+  turnTree?: string;
   /** First-touch content per path. */
   baseline: Record<string, Blob>;
   /** Content after this chat's latest change per path. */

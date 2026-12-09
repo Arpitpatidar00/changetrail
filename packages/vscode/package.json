@@ -2,7 +2,7 @@
   "name": "changetrail",
   "displayName": "ChangeTrail: Review Claude Code changes per chat",
   "description": "See exactly what each Claude Code chat changed, grouped by prompt, and accept or reject it inline.",
-  "version": "0.3.7",
+  "version": "0.4.0",
   "publisher": "changetrail",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -601,7 +601,11 @@
         },
         "changetrail.stageChanges": {
           "type": "string",
-          "enum": ["ask", "all", "accepted"],
+          "enum": [
+            "ask",
+            "all",
+            "accepted"
+          ],
           "enumDescriptions": [
             "Ask each time",
             "All changes from the chat",

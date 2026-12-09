@@ -8,7 +8,7 @@ import {
   headBlobIds,
   headCommit,
   hunkNewRange,
-  isClaudeOrigin,
+  isPromptOrigin,
   isOutsideWorkspace,
   splitLines,
   stripBom,
@@ -25,7 +25,7 @@ const COMMIT_CHECK_MS = 5_000;
 
 /** Prompts (turns) whose Claude edits make up a pending change. */
 function claudeTurns(ph: PendingHunk): number[] {
-  return [...new Set(ph.origins.filter(isClaudeOrigin).flatMap((o) => (o.turn ? [o.turn] : [])))];
+  return [...new Set(ph.origins.filter(isPromptOrigin).flatMap((o) => (o.turn ? [o.turn] : [])))];
 }
 
 /**

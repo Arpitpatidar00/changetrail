@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- **⚠ Needs attention.** Changes that deserve a closer look are flagged and shown first in the Review card, with a warning above the change in the editor and ⚠ in the Changes view: tests edited, skipped or stripped of assertions; checks silenced (`eslint-disable`, `@ts-ignore`, `as any`, `# type: ignore`, `noqa`); leftovers (`TODO`, `console.log`, `debugger`, "not implemented"); dependency, lockfile, CI, Docker and database-migration changes; large deletions. It reads only the diff, nothing runs.
+- **Other changes during a prompt.** Files that change while a prompt runs but not through a tool call Claude Code reports (MCP tools, dev servers, code generators, or you editing meanwhile) are now recorded and listed under **Tn · Other changes**, to review or reject like Claude's changes. Interrupted prompts are checked when the next prompt starts.
+- Update the recorder to get Other changes: it updates with the extension when installed in `~/.claude/settings.json`, or with `/plugin update` for the plugin.
+
 ## 0.3.7
 
 - **Faster in big chats.** Each recorded step used to recompute every file in the chat; now only the files that changed are recomputed (the rest are reused). In a 150-file chat that saves roughly 175 ms of work on every step while Claude is busy.

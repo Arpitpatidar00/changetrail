@@ -5,6 +5,7 @@ export * from './lock.js';
 export * from './git.js';
 export * from './policy.js';
 export * from './diff.js';
+export * from './attention.js';
 export * from './fold.js';
 export * from './store.js';
 export * from './view.js';

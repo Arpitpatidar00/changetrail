@@ -3,17 +3,21 @@ import * as vscode from 'vscode';
 import {
   absolutePath,
   buildView,
+  fileAttention,
+  hunkAttention,
+  mergeAttention,
   diffTexts,
   fileStatus,
   hunkId,
   hunkOrigins,
-  isClaudeOrigin,
+  isPromptOrigin,
   isOutsideWorkspace,
   isWhitespaceOnly,
   stats,
   stripBom,
   traceProvenance,
   versionChain,
+  type Attention,
   type Blob,
   type ContentFlag,
   type DiffStats,
@@ -40,6 +44,8 @@ export interface PendingHunk {
   id: string;
   origins: Origin[];
   whitespaceOnly: boolean;
+  /** Why this change needs a closer look (tests, silenced checks, …). */
+  attention: Attention[];
 }
 
 export interface FileState {
@@ -64,6 +70,8 @@ export interface FileState {
   turnStats: Map<number, DiffStats>;
   /** Prompts (turns) with changes in this file still to review. */
   pendingTurns: Set<number>;
+  /** Needs-attention flags of the changes still to review, and of the file itself. */
+  attention: Attention[];
   content?: ContentFlag;
   restorable: boolean;
   large: boolean;
@@ -144,7 +152,7 @@ export class ChatModel implements vscode.Disposable {
   pendingStats(f: FileState, turn?: number): DiffStats {
     const hunks = f.pending.filter((ph) => {
       if (turn === undefined) return true;
-      const turns = ph.origins.filter(isClaudeOrigin).flatMap((o) => (o.turn ? [o.turn] : []));
+      const turns = ph.origins.filter(isPromptOrigin).flatMap((o) => (o.turn ? [o.turn] : []));
       return turns.length ? turns.includes(turn) : f.entry.turns.includes(turn);
     });
     return stats(hunks.map((ph) => ph.hunk));
@@ -343,6 +351,8 @@ export class ChatModel implements vscode.Disposable {
         hiddenMine: 0,
         turnStats: new Map(),
         pendingTurns: new Set(reviewBase !== entry.lastAfter ? entry.turns : []),
+        attention:
+          reviewBase !== entry.lastAfter ? fileAttention(entry.path, live.text === null) : [],
         content: entry.content,
         restorable: false,
         large: false,
@@ -371,15 +381,21 @@ export class ChatModel implements vscode.Disposable {
     let hiddenMine = 0;
     for (const h of hunks) {
       const o = origins ? hunkOrigins(h, origins.lines, origins.gaps) : [];
-      if (treatMine && origins && o.length > 0 && !o.some(isClaudeOrigin)) {
+      if (treatMine && origins && o.length > 0 && !o.some(isPromptOrigin)) {
         hiddenMine++;
         continue;
       }
-      pending.push({ hunk: h, id: hunkId(h), origins: o, whitespaceOnly: isWhitespaceOnly(h) });
+      pending.push({
+        hunk: h,
+        id: hunkId(h),
+        origins: o,
+        whitespaceOnly: isWhitespaceOnly(h),
+        attention: hunkAttention(entry.path, h),
+      });
     }
     const pendingTurns = new Set<number>();
     for (const ph of pending) {
-      const turns = ph.origins.filter(isClaudeOrigin).flatMap((o) => (o.turn ? [o.turn] : []));
+      const turns = ph.origins.filter(isPromptOrigin).flatMap((o) => (o.turn ? [o.turn] : []));
       // No line history (large file): any of the file's prompts may own it.
       for (const t of turns.length ? turns : entry.turns) pendingTurns.add(t);
     }
@@ -397,6 +413,12 @@ export class ChatModel implements vscode.Disposable {
       hiddenMine,
       turnStats: await this.turnStats(root, entry),
       pendingTurns,
+      attention: pending.length
+        ? mergeAttention([
+            ...fileAttention(entry.path, live.text === null),
+            ...pending.flatMap((ph) => ph.attention),
+          ])
+        : [],
       restorable,
       large,
     };
