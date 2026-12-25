@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **No more duplicates in Source Control.** The "Claude chat" section lists only the files still to review. Reviewed files are no longer listed there again, since Git's own list already shows them. The commit box stays, so you can still commit just this chat.
+
 ## 0.4.1
 
 - **Asks once to install the recorder.** On first run, if no recorder is installed and no chat has been recorded yet, ChangeTrail offers to install it (**Install recorder** / **Later**). It doesn't ask again.

@@ -91,6 +91,7 @@ test('lists exactly the chat files with correct status and totals', async () => 
   const t = api.model.totals();
   assert.equal(t.toReview, 4);
   assert.equal(api.changes.visibleFiles().length, 4);
+  assert.equal(api.scm.listedFiles().length, 4, 'all listed in Source Control');
 });
 
 test('shows ✓ Accept | ✕ Reject above every change, nothing else', async () => {
@@ -171,6 +172,12 @@ test('reject change restores the original lines (undoable edit + save)', async (
   assert.ok(text.includes('line 25\nline 26'), 'original restored');
   assert.ok(text.includes('LINE TWO'), 'accepted change kept');
   await waitFor(() => file('a.txt') && file('a.txt').pending.length === 0, 'a.txt reviewed');
+  const listed = api.scm.listedFiles().map((p) => path.basename(p));
+  assert.deepEqual(
+    listed.sort(),
+    ['gone.txt', 'new.txt', 'w.txt'],
+    'a reviewed file leaves Source Control',
+  );
   const review = JSON.parse(
     readFileSync(
       path.join(api.model.active.root.store.session('it-session-1').dir, 'review.json'),
@@ -309,6 +316,8 @@ test('accept all clears the card, and accepted changes stay accepted', async () 
   await vscode.commands.executeCommand('changetrail.acceptAll');
   await waitFor(() => api.model.totals().toReview === 0, 'accept all');
   assert.deepEqual(api.reviewCard.snapshot().rows, []);
+  assert.deepEqual(api.scm.listedFiles(), [], 'nothing listed in Source Control');
+  assert.ok(api.scm.inputBox, 'the commit box stays, to commit what was accepted');
   await api.model.refresh();
   assert.equal(api.model.totals().toReview, 0, 'still reviewed after a reload');
   assert.equal(file('a.txt').pending.length, 0);

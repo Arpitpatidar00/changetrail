@@ -26,6 +26,7 @@ export interface ChangeTrailApi {
   review: ReviewService;
   changes: ChangesView;
   reviewCard: ReviewView;
+  scm: ChatScm;
 }
 
 export function activate(ctx: vscode.ExtensionContext): ChangeTrailApi {
@@ -93,7 +94,7 @@ export function activate(ctx: vscode.ExtensionContext): ChangeTrailApi {
   log.info(
     `ChangeTrail ${String(ctx.extension.packageJSON.version)} activated in ${(performance.now() - t0).toFixed(0)} ms (${workspaces.all().length} root(s))`,
   );
-  return { model, workspaces, review, changes, reviewCard };
+  return { model, workspaces, review, changes, reviewCard, scm };
 }
 
 export function deactivate(): void {

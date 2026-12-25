@@ -5,13 +5,13 @@ import { settings } from '../util/settings';
 import { baseUri } from '../editor/contentProvider';
 
 /**
- * Source Control view "Claude chat": To review / Reviewed groups, a commit
- * box that commits only this chat, and optional quick diff in the gutter.
+ * Source Control view "Claude chat": the files still to review, a commit box
+ * that commits only this chat, and optional quick diff in the gutter. Reviewed
+ * files are not listed: Git's own Changes list right above already has them.
  */
 export class ChatScm implements vscode.Disposable, vscode.QuickDiffProvider {
   private sc: vscode.SourceControl | undefined;
   private toReview: vscode.SourceControlResourceGroup | undefined;
-  private reviewed: vscode.SourceControlResourceGroup | undefined;
   private root: string | undefined;
   private readonly subs: vscode.Disposable[];
 
@@ -28,6 +28,11 @@ export class ChatScm implements vscode.Disposable, vscode.QuickDiffProvider {
     return this.sc?.inputBox;
   }
 
+  /** Paths listed in the view now (for tests). */
+  listedFiles(): string[] {
+    return this.toReview?.resourceStates.map((r) => r.resourceUri.fsPath) ?? [];
+  }
+
   private ensure(root: string, recreate: boolean): vscode.SourceControl {
     if (this.sc && this.root === root && !recreate) return this.sc;
     this.sc?.dispose();
@@ -36,9 +41,7 @@ export class ChatScm implements vscode.Disposable, vscode.QuickDiffProvider {
     sc.acceptInputCommand = { command: 'changetrail.commitChat', title: 'Commit chat changes' };
     if (settings().quickDiff) sc.quickDiffProvider = this;
     this.toReview = sc.createResourceGroup('toReview', 'To review');
-    this.reviewed = sc.createResourceGroup('reviewed', 'Reviewed');
     this.toReview.hideWhenEmpty = true;
-    this.reviewed.hideWhenEmpty = true;
     this.sc = sc;
     return sc;
   }
@@ -48,28 +51,16 @@ export class ChatScm implements vscode.Disposable, vscode.QuickDiffProvider {
     if (!active || this.model.fileStates().length === 0) {
       this.sc?.dispose();
       this.sc = undefined;
+      this.toReview = undefined;
       return;
     }
     const sc = this.ensure(active.root.root, recreate);
     const title = truncate(sessionTitle(active.meta), 60);
     sc.inputBox.placeholder = `Commit message for "${title}" (only this chat's changes)`;
-    const files = this.model.fileStates();
-    const state = (f: FileState): vscode.SourceControlResourceState => ({
-      resourceUri: f.uri,
-      command: {
-        command: 'changetrail.openFile',
-        title: 'Open changes',
-        arguments: [f.uri.toString()],
-      },
-      decorations: {
-        strikeThrough: f.status === 'D',
-        faded: !this.model.isPending(f),
-        tooltip: `${f.status} · +${f.totals.added} −${f.totals.removed} · T${f.entry.turns.join(', T')}`,
-      },
-      contextValue: f.restorable ? 'restorable' : '',
-    });
-    this.toReview!.resourceStates = files.filter((f) => this.model.isPending(f)).map(state);
-    this.reviewed!.resourceStates = files.filter((f) => !this.model.isPending(f)).map(state);
+    this.toReview!.resourceStates = this.model
+      .fileStates()
+      .filter((f) => this.model.isPending(f))
+      .map(resourceState);
     sc.count = this.toReview!.resourceStates.length;
   }
 
@@ -81,4 +72,20 @@ export class ChatScm implements vscode.Disposable, vscode.QuickDiffProvider {
     for (const s of this.subs) s.dispose();
     this.sc?.dispose();
   }
+}
+
+function resourceState(f: FileState): vscode.SourceControlResourceState {
+  return {
+    resourceUri: f.uri,
+    command: {
+      command: 'changetrail.openFile',
+      title: 'Open changes',
+      arguments: [f.uri.toString()],
+    },
+    decorations: {
+      strikeThrough: f.status === 'D',
+      tooltip: `${f.status} · +${f.totals.added} −${f.totals.removed} · T${f.entry.turns.join(', T')}`,
+    },
+    contextValue: f.restorable ? 'restorable' : '',
+  };
 }

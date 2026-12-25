@@ -454,7 +454,8 @@ Claude:  "Redesigned the row: softer radius and hover, larger label…"
 summary in ≤ 2 clicks, and formatting noise is collapsed by default.
 
 ### Phase 5 — Git handoff and feedback loop (3–4 days)
-1. SCM provider "Claude chat: <title>" with To review / Reviewed groups and
+1. SCM provider "Claude chat: <title>" with a To review group (reviewed
+   files are left to Git's own list) and
    "Commit chat changes".
 2. Stage only this chat's changes:
    - Build a patch from baseline → current for each file.
