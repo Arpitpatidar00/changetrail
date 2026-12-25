@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.2
 
 - **No more duplicates in Source Control.** The "Claude chat" section lists only the files still to review. Reviewed files are no longer listed there again, since Git's own list already shows them. The commit box stays, so you can still commit just this chat.
 
